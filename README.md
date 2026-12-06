@@ -621,6 +621,6 @@ anacraft is source-available under the [Business Source License 1.1](LICENSE) (`
 - You may not offer it to third parties as a hosted or embedded commercial product that competes with Smartloop's paid offerings.
 - Each version converts to the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) four years after it is published.
 
-For a commercial license or questions, contact [hello@smartloop.ai](mailto:hello@smartloop.ai).
+For a commercial license or questions, contact [support@anacraft.dev](mailto:support@anacraft.dev).
 
 Versions released before November 27, 2026 remain available under the Apache License 2.0 to anyone who received them under it.
