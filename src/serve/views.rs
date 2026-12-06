@@ -33,7 +33,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use serde::Deserialize;
 
-use super::{allowed, bare, client_in, now, require_in, App, Ctx, Login, PLAN};
+use super::{allowed, bare, client_in, now, App, Ctx, Login};
 use crate::auth::{Auth, Cta, Landing};
 use crate::license::{self, Tier};
 
@@ -62,11 +62,6 @@ pub(super) fn router(app: Arc<App>) -> Router<Arc<App>> {
         .route("/signin", get(signin).post(signin_start))
         .route("/signin/waiting", get(signin_waiting))
         .route("/signout", post(signout))
-        .route("/unlock", get(unlock))
-        .route(
-            "/unlock/checkout",
-            get(unlock_waiting).post(unlock_checkout),
-        )
         .route("/properties", get(properties).post(create))
         .route("/properties/new", get(new_property))
         .route("/properties/:id/trash", get(trash_ask).post(trash_do))
@@ -343,7 +338,6 @@ fn where_to(stand: &Stand) -> &'static str {
     match stand {
         Stand::Pending => "/signin/waiting",
         Stand::Out { .. } => "/signin",
-        Stand::Unpaid { .. } => "/unlock",
         Stand::In { .. } => "/properties",
     }
 }
@@ -402,10 +396,6 @@ enum Stand {
     Out {
         failure: Option<String>,
     },
-    Unpaid {
-        email: Option<String>,
-        tier: Option<Tier>,
-    },
     In {
         email: Option<String>,
         tier: Option<Tier>,
@@ -435,12 +425,9 @@ async fn stand(app: &App, ctx: &Ctx) -> std::result::Result<Stand, String> {
     let email = account.and_then(|a| a.email);
     // Asked rather than cached: a page about to offer a checkout should not
     // offer one to somebody who paid on another laptop ten seconds ago.
+    // craft serve is free: being signed in is all it asks.
     let tier = ctx.tier().await.map_err(why)?;
-    Ok(if tier.is_some() {
-        Stand::In { email, tier }
-    } else {
-        Stand::Unpaid { email, tier }
-    })
+    Ok(Stand::In { email, tier })
 }
 
 // ------------------------------------------------------------ signing in ---
@@ -579,157 +566,6 @@ async fn signout(State(app): State<Arc<App>>) -> View {
         let _ = license::forget();
     }
     Ok(Redirect::to("/").into_response())
-}
-
-// ---------------------------------------------------------------- paying ---
-
-#[derive(Template)]
-#[template(path = "unlock.html")]
-struct UnlockView {
-    shell: Shell,
-    /// Minted here and claimed only when the button is pressed: the form
-    /// sends it to Stripe's tab and this tab waits on it, so both halves have
-    /// to know it before either request is made.
-    token: String,
-    heading: &'static str,
-    body: &'static str,
-    price: String,
-    action: &'static str,
-    who: String,
-}
-
-#[derive(Template)]
-#[template(path = "checkout.html")]
-struct CheckoutView {
-    shell: Shell,
-    url: String,
-}
-
-async fn unlock(State(app): State<Arc<App>>, Extension(ctx): Extension<Ctx>) -> View {
-    let shell = Shell::new("pay", "/unlock");
-    let (email, tier) = match stand(&app, &ctx).await {
-        Ok(Stand::Unpaid { email, tier }) => (email, tier),
-        // Paid up, or not signed in at all: `/` knows which, and a paywall is
-        // the wrong thing to show either of them.
-        Ok(_) => return Ok(Redirect::to("/").into_response()),
-        Err(message) => {
-            return Err(Oops::from(Fault {
-                shell,
-                message,
-                back: "/".into(),
-            }))
-        }
-    };
-
-    Ok(page(UnlockView {
-        shell: shell.signed(email.as_deref(), tier),
-        token: license::mint_token(),
-        heading: "Unlock the tag",
-        body: "The API is part of the Anacrafter plan — the same one craft mcp, craft \
-               audit and craft watch are on, so one subscription covers the tag and the \
-               assistant that reads the numbers afterwards.",
-        price: PLAN.monthly().to_string(),
-        action: "Continue to checkout →",
-        who: match email {
-            Some(email) => format!("signed in as {email}"),
-            None => String::new(),
-        },
-    }))
-}
-
-/// A checkout URL already tied to the signed-in account, so the payment lands
-/// on the row every `craft` command reads afterwards. The same two steps
-/// `craft subscribe` takes, and the same two [`super::checkout`] takes.
-///
-/// The form posts into a new tab, so this answers with Stripe itself rather
-/// than a page of ours: the tab that pressed the button is the one that waits.
-async fn unlock_checkout(
-    State(app): State<Arc<App>>,
-    Extension(ctx): Extension<Ctx>,
-    Form(minted): Form<Minted>,
-) -> View {
-    let oops = |message: String| {
-        Oops::from(Fault {
-            shell: Shell::new("err", "/unlock"),
-            message,
-            back: "/unlock".into(),
-        })
-    };
-    if app.demo {
-        return Err(oops(
-            "this server is running with --demo, which changes nothing on this machine \
-             or in any Analytics account, so starting a checkout is not something it can do."
-                .into(),
-        ));
-    }
-    let account = ctx
-        .account()
-        .map_err(|err| oops(why(err)))?
-        .ok_or_else(|| oops("nothing is signed in yet.".into()))?;
-
-    // The paywall's token when it sent one, so the tab waiting on it is
-    // waiting on the checkout that is actually open.
-    let token = minted.token().unwrap_or_else(license::mint_token);
-    // Best-effort, exactly as in the CLI: a claim that fails leaves the
-    // checkout claimable by the email on it.
-    let _ = license::claim(&token, &account).await;
-
-    Ok(Redirect::to(&license::checkout_url(
-        crate::SUBSCRIBE_URL,
-        &token,
-        account.email.as_deref(),
-    ))
-    .into_response())
-}
-
-#[derive(Deserialize)]
-struct Minted {
-    t: Option<String>,
-}
-
-impl Minted {
-    /// The token, if it is the shape [`license::mint_token`] makes: it goes
-    /// into a Stripe URL and back out into a page, and nothing else belongs
-    /// in either.
-    fn token(self) -> Option<String> {
-        self.t.filter(|t| {
-            !t.is_empty() && t.len() <= 64 && t.chars().all(|c| c.is_ascii_alphanumeric())
-        })
-    }
-}
-
-/// The wait for Stripe, in the tab that pressed the button while the checkout
-/// opens in another. A GET, because the meta refresh that asks whether the
-/// plan has landed is one; the token rides in the query so the link back to
-/// the checkout is the same one on every refresh, and the moment the account
-/// is paid up `/` sends it on to the dashboard.
-async fn unlock_waiting(
-    State(app): State<Arc<App>>,
-    Extension(ctx): Extension<Ctx>,
-    Query(minted): Query<Minted>,
-) -> View {
-    // Nothing minted — the address typed or bookmarked — is the paywall's
-    // business, and it has a button that mints one.
-    let Some(token) = minted.token() else {
-        return Ok(Redirect::to("/unlock").into_response());
-    };
-    let email = match stand(&app, &ctx).await {
-        Ok(Stand::Unpaid { email, .. }) => email,
-        // Paid, which is what this page is waiting for, or somewhere else
-        // entirely: `/` knows where either of them goes.
-        Ok(_) => return Ok(Redirect::to("/").into_response()),
-        Err(message) => {
-            return Err(Oops::from(Fault {
-                shell: Shell::new("err", "/unlock"),
-                message,
-                back: "/unlock".into(),
-            }))
-        }
-    };
-    Ok(page(CheckoutView {
-        shell: Shell::new("pay", "/unlock"),
-        url: license::checkout_url(crate::SUBSCRIBE_URL, &token, email.as_deref()),
-    }))
 }
 
 // ------------------------------------------------------------ properties ---
@@ -876,10 +712,6 @@ async fn create(
         ))
         .into_response());
     }
-    require_in(&ctx, "registering a tag")
-        .await
-        .map_err(|fail| oops(fail.message))?;
-
     let ga = client_in(&ctx).await.map_err(|fail| oops(fail.message))?;
     let setup = crate::configure::setup(
         &ga,
@@ -1014,10 +846,6 @@ async fn add_stream(
         ))
         .into_response());
     }
-    require_in(&ctx, "adding a web stream")
-        .await
-        .map_err(|fail| oops(fail.message))?;
-
     let ga = client_in(&ctx).await.map_err(|fail| oops(fail.message))?;
     let stream = ga
         .create_web_stream(&property, &host, &format!("https://{host}"))
@@ -1514,16 +1342,11 @@ mod tests {
     }
 
     /// The templates, by the name askama knows them by.
-    const TEMPLATES: [(&str, &str); 13] = [
+    const TEMPLATES: [(&str, &str); 11] = [
         ("layout.html", include_str!("../../templates/layout.html")),
         ("start.html", include_str!("../../templates/start.html")),
         ("signin.html", include_str!("../../templates/signin.html")),
         ("waiting.html", include_str!("../../templates/waiting.html")),
-        ("unlock.html", include_str!("../../templates/unlock.html")),
-        (
-            "checkout.html",
-            include_str!("../../templates/checkout.html"),
-        ),
         (
             "properties.html",
             include_str!("../../templates/properties.html"),

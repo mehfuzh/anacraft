@@ -347,7 +347,9 @@ async function stand() {
   let tier;
   try { tier = await tierOf(s); } catch (e) { throw new Error(`could not check the subscription: ${e.message}`); }
   who(s.email, tier);
-  return { s, tier, paid: meets(tier) };
+  // Free, the same as craft serve: being signed in is all it asks. `tier`
+  // is still read for the account line.
+  return { s, tier, paid: true };
 }
 
 // ------------------------------------------------------------ sign-in ---

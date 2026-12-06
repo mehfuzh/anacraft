@@ -948,12 +948,11 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
         return finish(&findings);
     }
 
-    // Ask Supabase where the subscription stands, the same way the dashboard
-    // does on the way in, then gate on the answer.
-    let tier = crate::license::sync(cfg).await;
+    // craft watch is free, Slack delivery included. The lookup is the same
+    // one the dashboard makes on the way in, and only keeps the supporter
+    // star current.
+    crate::license::sync(cfg).await;
     let cfg = &Config::load().unwrap_or_default();
-    // The one plan covers the watch and its Slack delivery alike.
-    crate::license::gate(tier, "craft watch").map_err(|reason| anyhow::anyhow!(reason))?;
 
     let id = cfg.resolve_property(property)?;
     let title = cfg

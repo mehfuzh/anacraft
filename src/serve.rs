@@ -736,37 +736,37 @@ const ROUTES: &[Route] = &[
         method: "get",
         path: "/v1/properties",
         summary: "Every GA4 property this login can see.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "post",
         path: "/v1/properties",
         summary: "Create a property and its web stream; returns the tag.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "delete",
         path: "/v1/properties/:id",
         summary: "Move a property to the Analytics trash. Wants the id twice.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/properties/:id/streams",
         summary: "The web data streams on a property, with their ids.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "post",
         path: "/v1/properties/:id/streams",
         summary: "Add a web stream to a property that has none; returns the tag.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "put",
         path: "/v1/property",
         summary: "Set the default property, the way `craft use` does.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
@@ -790,43 +790,43 @@ const ROUTES: &[Route] = &[
         method: "get",
         path: "/v1/overview",
         summary: "Users, sessions, views, key events, bounce, duration, with deltas.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/pages",
         summary: "Most-visited pages.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/events",
         summary: "Events by count, against the previous period.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/sources",
         summary: "Source / medium pairs by sessions.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/referrers",
         summary: "Referring pages by sessions.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/countries",
         summary: "Users by country.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
         path: "/v1/live",
         summary: "Who is on the site right now, by country.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "post",
@@ -838,7 +838,7 @@ const ROUTES: &[Route] = &[
         method: "get",
         path: "/v1/audit",
         summary: "What is wrong with how the property measures. Reads only.",
-        needs: "plan",
+        needs: "account",
     },
     Route {
         method: "get",
@@ -1140,17 +1140,6 @@ impl Fail {
             "not_signed_in",
             "nothing is signed in — POST /v1/session opens the Google window.".into(),
         )
-    }
-
-    /// A plan is missing, and the answer carries where to get one. A 402 that
-    /// only said no would leave every caller to hard-code a Stripe link.
-    fn unpaid(message: String) -> Fail {
-        Fail {
-            status: StatusCode::PAYMENT_REQUIRED,
-            code: "payment_required",
-            message,
-            checkout: Some(crate::SUBSCRIBE_URL.to_string()),
-        }
     }
 }
 
@@ -1460,8 +1449,6 @@ async fn register(State(app): State<Arc<App>>, Json(body): Json<Register>) -> An
     if app.demo {
         return Ok(Json(demo_tag(&host)?));
     }
-    require("registering a tag").await?;
-
     let ga = client().await?;
     let setup = crate::configure::setup(
         &ga,
@@ -1531,8 +1518,6 @@ async fn add_stream(
     if app.demo {
         return Ok(Json(demo_tag(&host)?));
     }
-    require("adding a web stream").await?;
-
     let ga = client().await?;
     let property = bare(&id);
     let stream = ga
@@ -2026,23 +2011,7 @@ async fn client_in(ctx: &Ctx) -> std::result::Result<Ga, Fail> {
     if !ctx.has_tokens().map_err(Fail::from)? {
         return Err(Fail::cold());
     }
-    // The plan is checked here rather than at each call site, because here is
-    // where a real Analytics account is about to be reached, and every route
-    // that reaches one comes through this function.
-    require_in(ctx, "the API").await?;
     ctx.ga().map_err(Fail::from)
-}
-
-/// The plan this machine is on, against the plan a call needs. The refusal
-/// text is [`crate::license::gate`]'s, so a caller reads the same sentence the
-/// terminal prints.
-async fn require(what: &str) -> std::result::Result<(), Fail> {
-    require_in(&Ctx, what).await
-}
-
-async fn require_in(ctx: &Ctx, what: &str) -> std::result::Result<(), Fail> {
-    let have = ctx.tier().await.map_err(Fail::from)?;
-    license::gate(have, what).map_err(Fail::unpaid)
 }
 
 /// `properties/397412345` and `397412345` are the same property, and a caller
@@ -2442,15 +2411,5 @@ mod tests {
                 route.path
             );
         }
-    }
-
-    #[test]
-    fn a_refusal_for_a_missing_plan_says_where_to_get_one() {
-        let fail = Fail::unpaid("registering a tag needs a plan".into());
-        assert_eq!(fail.status, StatusCode::PAYMENT_REQUIRED);
-        assert!(fail
-            .checkout
-            .unwrap()
-            .starts_with("https://buy.stripe.com/"));
     }
 }

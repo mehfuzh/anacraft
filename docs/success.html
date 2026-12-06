@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>You are an Anacrafter — anacraft</title>
-<meta name="description" content="Your Anacrafter subscription is live. Sign in with craft login and craft configure, audit, watch and mcp unlock on every machine you use.">
+<meta name="description" content="Your Anacrafter subscription is live. Sign in with craft login, and craft configure and craft audit unlock on every machine you use.">
 <link rel="canonical" href="https://anacraft.dev/success.html">
 <meta name="robots" content="noindex, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/success.html">
 <meta property="og:title" content="You are an Anacrafter — anacraft">
-<meta property="og:description" content="Your Anacrafter subscription is live. Sign in with craft login and craft configure, audit, watch and mcp unlock on every machine you use.">
+<meta property="og:description" content="Your Anacrafter subscription is live. Sign in with craft login, and craft configure and craft audit unlock on every machine you use.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -333,9 +333,9 @@
 <div class="eyebrow">Thank you</div>
 <h1>You're in.</h1>
 <p class="lede">
-  The payment cleared. <code>craft configure</code>, <code>craft audit</code>, <code>craft watch</code>
-  with its Slack alerts, <code>craft mcp</code> and <code>craft serve</code> are yours, on every machine
-  you sign in on, for as long as you keep the subscription.
+  The payment cleared. <code>craft configure</code> and <code>craft audit</code> are yours, and the
+  dashboard wears the gold star, on every machine you sign in on, for as long as you keep the
+  subscription.
 </p>
 
 <h2>One command left</h2>
@@ -358,17 +358,18 @@ will move it across.</p>
 
 <div class="notes">
   <div class="note">
-    <h3>Alerts</h3>
-    <code class="cmd">craft watch</code>
-    <p>Compares the last complete day against its own recent normal and says what moved — a drop, a
-    spike, or a number that went silent. <a href="/alerts.html">How they work</a>, and
-    <code>craft slack --install</code> puts them in a channel.</p>
+    <h3>A property in one command</h3>
+    <code class="cmd">craft configure yoursite.com</code>
+    <p>Creates the GA4 property and its web stream and prints the tag with the real measurement id
+    in it. A domain that already has a property gets that one's tag back instead.
+    <a href="/setup-ga4.html">How it works</a>.</p>
   </div>
   <div class="note">
-    <h3>An assistant that can read the site</h3>
-    <code class="cmd">craft mcp</code>
-    <p>Eleven tools over the Model Context Protocol — the reports, plus setting up a new site. <code>craft mcp --install</code> wires it
-    into Claude Desktop, and then “how did last week go” is a question you can just ask.</p>
+    <h3>A check on the measuring</h3>
+    <code class="cmd">craft audit</code>
+    <p>Sixteen checks on how the property is measuring rather than what it measured, each finding
+    graded, and <code>--fix</code> to apply the ones GA4 can repair itself.
+    <a href="/audit.html">What it checks</a>.</p>
   </div>
 </div>
 

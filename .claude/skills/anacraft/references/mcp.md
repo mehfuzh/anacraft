@@ -48,7 +48,7 @@ value to paste.
 **Claude Code** — `claude mcp add anacraft -- craft mcp`.
 
 **Anything else** — same command, same args. Add `--demo` to any of them to
-serve synthetic data with no account and no subscription, which is the fastest
+serve synthetic data with no account, which is the fastest
 way to prove the client-side wiring before blaming credentials. The demo says so
 at the handshake and stamps `synthetic: true` on every answer, so an assistant
 reading it knows not to quote the numbers as real.
@@ -96,8 +96,8 @@ What the transport does and does not do:
 - **The bearer token and the `Origin` check are the server's own** — the same
   guard every other route is behind, which is what the transport asks of an
   HTTP server on loopback. A page on the public web cannot reach it.
-- **Locking works the same way.** A missing plan or login is a tool error
-  carrying the reason, not an HTTP refusal — and because the server is rebuilt
+- **Locking works the same way.** A missing login is a tool error carrying
+  the reason, not an HTTP refusal — and because the server is rebuilt
   while it is locked, signing in through the `craft serve` page unlocks it
   without a restart.
 - **Bad JSON comes back as `-32700` with HTTP 200**, because the message was
@@ -105,24 +105,20 @@ What the transport does and does not do:
 
 ## Before it will serve
 
-Two preconditions, both checked at startup so the reason is known before the
-first tool call:
+`craft mcp` is free — no subscription is involved. It has one precondition,
+checked at startup so the reason is known before the first tool call: **a
+stored token**. That is `craft login`, run in a terminal by a person. The server
+will not start an OAuth flow — a browser consent screen inside a client's
+subprocess is not something an agent can complete. `configure_site`, the one
+write, works off that same stored grant (a fresh `craft login` carries the
+`analytics.edit` scope it needs) instead of opening a browser of its own.
+`--demo` skips it.
 
-1. **A subscription.** `craft mcp` is part of **Anacrafter** ($2.99/month, the
-   one plan) — `craft subscribe` starts it. The config carries it as
-   `supporter = true`; an older Pro or Elite subscription counts the same.
-   `--demo` skips this.
-2. **A stored token.** `craft login`, run in a terminal by a person. The server
-   will not start an OAuth flow — a browser consent screen inside a client's
-   subprocess is not something an agent can complete. `configure_site`, the one
-   write, works off that same stored grant (a fresh `craft login` carries the
-   `analytics.edit` scope it needs) instead of opening a browser of its own.
-
-Neither is fatal. Missing one **locks** the server rather than exiting it: the
+A missing token is not fatal. It **locks** the server rather than exiting it: the
 reason goes to stderr — the client's log — the handshake still succeeds, the
 tools are still listed, and every call comes back as a tool error carrying that
 reason. This is deliberate. A process that exits during startup reaches the user
-as `Server disconnected`, which points at the pipes instead of the subscription;
+as `Server disconnected`, which points at the pipes instead of the login;
 a locked server tells the assistant what to say. The handshake `instructions`
 carry the reason too, so it can be relayed before anything is called.
 

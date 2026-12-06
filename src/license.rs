@@ -44,8 +44,8 @@ use crate::config::Config;
 /// The plan a subscription is on, as the service spells it.
 ///
 /// Anacraft sells one plan — Anacrafter, $2.99 a month — and it unlocks
-/// everything: `craft configure`, `craft watch` and its Slack alerts,
-/// `craft audit`, `craft mcp` and `craft serve`'s API. `Pro` and `Elite` are
+/// `craft configure` and `craft audit`. `craft watch` (Slack alerts too),
+/// `craft mcp` and `craft serve` are free. `Pro` and `Elite` are
 /// the two plans that were sold above it for a while; the service still
 /// reports them for a subscriber who took one, and they unlock the same
 /// things. Every dollar figure lives here, once.

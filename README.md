@@ -69,19 +69,17 @@ choose **Create a new property** and give it your site's URL. It creates the
 property and its web data stream and hands you the gtag.js snippet with your
 measurement id already in it, with a copy button — nothing to install. Paste it
 into `<head>`, then `craft use <id>` here and `craft live` to watch the first
-visit arrive. The dashboard is part of the
-[Anacrafter plan](https://anacraft.dev/pricing.html) ($2.99/month, the one
-subscription that covers every paid command); the paywall comes before anything
-is created in your Analytics account.
+visit arrive. The page is free; all it asks is a Google sign-in.
 
 Give it a domain that already has a property and it creates nothing — it finds
 that property and hands its tag back — so doing it twice is how you get the tag
 again, not how you end up with two properties splitting your traffic.
 
 Rather stay in the terminal? `craft configure yoursite.com` does the same thing
-in one command, on the same [Anacrafter plan](https://anacraft.dev/pricing.html),
-and saves the property as the default. It asks Google for permission to write to
-your Analytics account when you run it, never at sign-in; see
+in one command and saves the property as the default. It is part of the
+[Anacrafter plan](https://anacraft.dev/pricing.html) ($2.99/month, the one
+subscription, which covers `craft configure` and `craft audit`). It asks Google
+for permission to write to your Analytics account when you run it, never at sign-in; see
 [docs/oauth-scopes.md](docs/oauth-scopes.md).
 
 ### The dashboard, on your own machine
@@ -104,11 +102,10 @@ the same property and stream the hosted dashboard does, through the same two
 Admin API calls — and it can throw a property into Google's trash the way
 `craft delete --all` does, asking for the id twice before it will.
 
-It is part of the [Anacrafter plan](https://anacraft.dev/pricing.html),
-the same one `craft mcp` is on, so one subscription covers the tag and the
-assistant that reads the numbers afterwards. The command itself starts for
-anybody — the page is where you sign in and, if you need to, subscribe.
-`craft serve --demo` walks all of it and creates nothing.
+It is free, like `craft mcp`, so the tag and the assistant that reads the
+numbers afterwards cost nothing but a Google sign-in. The command starts for
+anybody — the page is where you sign in. `craft serve --demo` walks all of it
+and creates nothing.
 
 ### One-shot reports
 
@@ -173,10 +170,9 @@ leaves any other servers alone:
 }
 ```
 
-Needs `craft login` first and an active subscription — without either the
-server still starts and its tools say which one is missing, so the client never
-reports it as disconnected. `craft mcp --demo` runs on synthetic data without
-either. More in [Ask an assistant](#ask-an-assistant).
+Needs `craft login` first — without it the server still starts and its tools
+say so, so the client never reports it as disconnected. `craft mcp --demo` runs
+on synthetic data without it. More in [Ask an assistant](#ask-an-assistant).
 
 ## Audit
 
@@ -281,6 +277,12 @@ reported as not run rather than as a pass.
 `craft audit --demo` is not, and shows the whole shape of a report before
 anything is connected.
 
+`craft subscribe` starts the plan: it opens Stripe, waits for the payment to
+clear, and writes `supporter = true` itself, and the dashboard re-checks on
+launch to keep that line current. The record is keyed to the Google account you
+signed in with, so a second machine only has to `craft login` — add `--check` to
+look it up without opening a browser.
+
 ## Alerts
 
 `craft watch` compares the most recent complete day against the mean of the
@@ -293,7 +295,7 @@ craft watch                      # check once, print what moved, exit
 craft watch --every 3600         # keep checking, hourly
 craft watch --webhook "$HOOK"    # POST the alert to a Slack incoming webhook
 craft watch --format json        # the same finding as one object, for a script
-craft watch --demo               # synthetic alerts — no account, no subscription
+craft watch --demo               # synthetic alerts — no account needed
 ```
 
 Three things fire. A **drop** or a **spike** past the metric's threshold, and
@@ -392,10 +394,9 @@ dotfile repo, and a URL that can post into your Slack is not.
 
 `--webhook` stays for cron, CI, and workspaces where you cannot install apps.
 
-`craft watch` is part of the Anacrafter plan, to the terminal and to Slack
-alike (the same command, a `--webhook`).
-`craft watch --demo` needs no subscription, so what an alert looks like can be seen
-before anything is paid for or wired up.
+`craft watch` is free, to the terminal and to Slack alike (the same command, a
+`--webhook`); it only needs `craft login`. `craft watch --demo` needs not even
+that, so what an alert looks like can be seen before anything is wired up.
 
 ## The dashboard
 
@@ -457,7 +458,7 @@ craft mcp --install           # write Claude Desktop and Smartloop configs
 craft mcp --install --demo    # use synthetic data in both entries
 craft mcp --uninstall         # take the server back out of Claude Desktop's config
 craft mcp                    # the server itself; clients spawn this, you rarely do
-craft mcp --demo             # synthetic data, no Google account, no subscription
+craft mcp --demo             # synthetic data, no Google account needed
 ```
 
 Claude Desktop is [one command](#claude-desktop). For Claude Code it is
@@ -501,22 +502,13 @@ browser inside your client's subprocess. Identical reports
 are cached for a minute so a chatty agent does not burn the GA4 quota that the
 dashboard needs.
 
-**Subscription.** `craft mcp` is part of the Anacrafter plan, $2.99/month —
-`craft subscribe` to start one, and
-[anacraft.dev/pricing](https://anacraft.dev/pricing.html) for what is on each
-side of the free line. It opens Stripe,
-waits for the payment to clear, and writes `supporter = true`
-itself; the
-dashboard, `craft watch` and the MCP server re-check on launch and keep that
-line current. The
-record is keyed to the Google account you signed in with, so a second machine
-only has to `craft login` — add `--check` to look it up without opening a
-browser. Missing it does not take the process
-down: an MCP client reads an early exit as "server disconnected", which says
-nothing about what to fix, so the server starts, the handshake succeeds, and
-every tool call answers with the sentence that gets you unstuck. The same goes
-for a missing login. `craft mcp --demo` is ungated, so the server can be wired
-up and looked at first.
+**Free.** `craft mcp` needs no subscription, only `craft login` —
+[anacraft.dev/pricing](https://anacraft.dev/pricing.html) has what is on each
+side of the free line. A missing login does not take the process down: an MCP
+client reads an early exit as "server disconnected", which says nothing about
+what to fix, so the server starts, the handshake succeeds, and every tool call
+answers with the sentence that gets you unstuck. `craft mcp --demo` needs no
+login at all, so the server can be wired up and looked at first.
 
 ## Configuration
 
@@ -577,9 +569,9 @@ people's quota consumption.
 
 [anacraft.dev/app](https://anacraft.dev/app/) is the preferred route: sign in,
 **Create a new property**, and the property, data stream and tag are done
-without the console. `craft configure <domain>` does the same from a terminal.
-Both are part of the one Anacrafter subscription, and nothing is created in the Analytics account until the payment
-clears. The rest of the Google side — access management, retention,
+without the console, and it is free. `craft configure <domain>` does the same
+from a terminal, and is part of the one Anacrafter subscription; nothing is
+created in the Analytics account until the payment clears. The rest of the Google side — access management, retention,
 key events, API enablement — is console work, and is documented in
 [Configure your analytics](https://anacraft.dev/setup-ga4.html).
 

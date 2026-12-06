@@ -972,8 +972,8 @@ fn activated(status: &license::Status) -> Result<()> {
     println!(
         "  {}\n",
         dim(
-            "craft configure, craft watch and its Slack alerts, craft audit \
-             and craft mcp are unlocked — and the dashboard wears a gold star"
+            "craft configure and craft audit are unlocked — and the dashboard \
+             wears a gold star"
         )
     );
     Ok(())

@@ -56,7 +56,7 @@
           "name": "Does it work without a Google account?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login and no subscription."
+            "text": "craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login."
           }
         },
         {
@@ -369,7 +369,7 @@
 
 <div class="eyebrow">Guide</div>
 <h1>Google Analytics MCP server</h1>
-<div class="stamp">one command in a terminal · part of the <a href="/pricing.html">Anacrafter</a> plan · <code>--demo</code> needs no account</div>
+<div class="stamp">one command in a terminal · <a href="/pricing.html">free</a> with <code>craft login</code> · <code>--demo</code> needs no account</div>
 
 <div class="tldr">
   <div class="h">What it does</div>
@@ -494,10 +494,10 @@ is a different answer from <i>conversions fell</i>.</p>
 <h2><span class="n">06</span>Try it without an account</h2>
 <pre class="code"><span class="d"># synthetic data over the same twelve tools</span>
 <span class="k">$</span> craft mcp --demo</pre>
-<p>No Google account, no subscription. The wiring can be tested and the answers looked at first.</p>
-<p>The live server is part of the <a href="/pricing.html">Anacrafter</a> ($2.99) plan. Without a
-login or a subscription it still <b>starts</b>, and its tools say which one is missing — so the client
-never reports it as disconnected, and the answer arrives where you asked the question.</p>
+<p>No Google account needed. The wiring can be tested and the answers looked at first.</p>
+<p>The live server is <a href="/pricing.html">free</a>; all it needs is a <code>craft login</code>.
+Without one it still <b>starts</b>, and its tools say so — so the client never reports it as
+disconnected, and the answer arrives where you asked the question.</p>
 <p>Building with <a href="https://lovable.dev">Lovable</a>? <a href="/lovable.html">anacraft ×
 Lovable</a> adds GA4 to your app, then reads the numbers back from Claude or any MCP client.</p>
 
@@ -509,7 +509,7 @@ Lovable</a> adds GA4 to your app, then reads the numbers back from Claude or any
 <h3>Can the assistant change anything in my Analytics account?</h3>
 <p>Eleven of the twelve tools only read. The exception is configure_site, which creates a property and web data stream for a domain the account does not measure yet and returns the tag to paste. Nothing signs in, writes credentials to disk, or changes which property the dashboard opens on — login and use stay human-only commands.</p>
 <h3>Does it work without a Google account?</h3>
-<p>craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login and no subscription.</p>
+<p>craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login.</p>
 <h3>What does the assistant get back?</h3>
 <p>Labelled JSON carrying the property id and the exact date window the numbers cover, so an assistant can attribute what it quotes rather than reporting a figure with no period attached. Identical reports are cached for a minute, so a chatty agent does not burn the API quota the dashboard needs.</p>
 

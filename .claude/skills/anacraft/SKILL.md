@@ -180,8 +180,9 @@ never the other way round, so "page views look counted twice" is a finding and
 inside a GTM container, so it finds the tagging bugs that reach the data and
 not the ones that only show up in the container.
 
-Part of the **Anacrafter** subscription ($2.99/month), alongside everything else
-that is paid; `--demo` is not, and shows the whole shape of a report. The same checks are available to an assistant as the `audit_site` MCP
+Part of the **Anacrafter** subscription ($2.99/month, `craft subscribe`),
+alongside `craft configure` — the only two paid commands; `--demo` is not, and
+shows the whole shape of a report. The same checks are available to an assistant as the `audit_site` MCP
 tool — see 8.
 
 ## 6. Alerts
@@ -195,7 +196,7 @@ craft watch                      # check once, print, exit
 craft watch --every 3600         # keep checking, hourly
 craft watch --webhook "$HOOK"    # POST to a Slack incoming webhook
 craft watch --format json|slack  # same three formats as overview
-craft watch --demo               # synthetic alerts, no account or subscription
+craft watch --demo               # synthetic alerts, no account needed
 ```
 
 Fires on a **drop** or **spike** past the metric's threshold, and on
@@ -225,9 +226,8 @@ meant to be safe to commit. Repeat alerts are
 suppressed per day via `~/.anacraft/watch.json`, recorded only after delivery
 succeeds.
 
-Watching is part of the **Anacrafter** subscription ($2.99/month,
-`craft subscribe`), to the terminal and to Slack alike — there is no separate
-plan for the `--webhook`. `--demo` needs no subscription.
+Watching is free, to the terminal and to Slack alike — it needs `craft login`
+and nothing else. `--demo` needs not even that.
 
 ## 7. The dashboard
 
@@ -267,7 +267,7 @@ reading a TUI.
 craft mcp --install           # install into Claude Desktop and Smartloop
 craft mcp --install --demo    # use synthetic data in both entries
 craft mcp --uninstall         # take the server back out of that config
-craft mcp --demo             # synthetic data — no account, no subscription
+craft mcp --demo             # synthetic data — no account needed
 ```
 
 Then restart Claude Desktop. `--install` and `--uninstall` both leave any other
@@ -277,17 +277,14 @@ nothing.
 
 Three things to know before promising it will work:
 
-- **It needs a subscription.** `craft mcp` is part of **Anacrafter**
-  ($2.99/month, the only plan) — `craft subscribe`, then `supporter = true` in
-  `config.toml`. `--demo` is ungated. Anybody on the older Pro or Elite plans
-  already has it.
-- **It needs `craft login` to have been run first**, in a terminal. Every
+- **It is free, but needs `craft login` to have been run first**, in a
+  terminal. No subscription is involved, and `--demo` needs no login. Every
   report is read-only, and the one writer — `configure_site` — works off the
   stored grant rather than opening a browser inside a client subprocess.
-- **Neither missing one breaks the connection.** The server starts anyway and
-  every tool call answers with what is missing, so a client that shows
+- **A missing login does not break the connection.** The server starts anyway
+  and every tool call says to run `craft login`, so a client that shows
   `Server disconnected` has a wiring problem — a wrong path, an old binary —
-  not a subscription problem.
+  not a sign-in problem.
 - **Use an absolute path** in any config written by hand. A desktop app is not
   launched from a shell and often cannot find a bare `craft`.
 

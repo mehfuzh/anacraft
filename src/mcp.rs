@@ -112,14 +112,11 @@ pub async fn serve(demo: bool, property: Option<&str>) -> Result<()> {
 pub(crate) async fn build(demo: bool, property: Option<&str>) -> Result<Server> {
     let cfg = Config::load()?;
 
-    // Same check the dashboard runs on the way in: ask Supabase where the
-    // subscription stands, cache the answer, and write it back to the config.
-    // Cheap, short-timeout and best-effort — see `license::sync`.
-    let tier = if demo {
-        None
-    } else {
-        crate::license::sync(&cfg).await
-    };
+    // Same check the dashboard runs on the way in, for the supporter star it
+    // keeps current. craft mcp is free, so nothing here waits on the answer.
+    if !demo {
+        crate::license::sync(&cfg).await;
+    }
 
     // The badge's number, kept current by a session the assistant was having
     // anyway. Nothing is served to the client from this and nothing is printed
@@ -132,19 +129,18 @@ pub(crate) async fn build(demo: bool, property: Option<&str>) -> Result<Server> 
     }
 
     let source = if demo {
-        // The demo is the shop window: no account, no subscription, no gate.
-        // It exists so the server can be wired into a client and looked at
-        // before anyone signs in or pays.
+        // The demo needs no account: it exists so the server can be wired
+        // into a client and looked at before anyone signs in.
         Source::Demo
     } else {
         // Nothing here exits the process. A client spawns this server as a
         // subprocess, and an early exit reaches the user as "server
         // disconnected" — a sentence about pipes that says nothing about the
-        // subscription or the missing login that actually caused it. So an
+        // missing login that actually caused it. So an
         // unmet requirement locks the tools instead: the handshake succeeds,
         // the client stays connected, and every call answers with the one
         // sentence that gets the user unstuck.
-        match unlock(tier) {
+        match unlock() {
             Ok(ga) => Source::Api(Box::new(ga)),
             Err(reason) => Source::Locked(reason),
         }
@@ -161,8 +157,7 @@ pub(crate) async fn build(demo: bool, property: Option<&str>) -> Result<Server> 
 /// Everything the live tools need, or the one sentence explaining what is
 /// missing. The `Err` is a message for a human and for the assistant relaying
 /// it, never a reason to stop serving — see `serve`.
-fn unlock(tier: Option<crate::license::Tier>) -> std::result::Result<Ga, String> {
-    crate::license::gate(tier, "craft mcp")?;
+fn unlock() -> std::result::Result<Ga, String> {
     login()?;
     // A client is not a place to open a browser, so this only builds the HTTP
     // client and reads the stored credentials; consent stays in `craft login`.
@@ -185,8 +180,7 @@ enum Source {
     /// variant would make every `Source::Demo` carry that weight.
     Api(Box<Ga>),
     Demo,
-    /// Serving, but with nothing to serve: the subscription or the login is
-    /// missing, and this is the sentence to hand back instead of numbers.
+    /// Serving, but with nothing to serve: the login is missing, and this is the sentence to hand back instead of numbers.
     Locked(String),
 }
 
@@ -1387,7 +1381,7 @@ pub(crate) mod demo {
             "measurement_id": id,
             "default_uri": format!("https://{host}"),
             "tag": crate::configure::tag_snippet(id),
-            "note": "synthetic — with `craft login` and a subscription this creates the real thing",
+            "note": "synthetic — with `craft login` this creates the real thing",
             "synthetic": true,
         }))
     }
@@ -1523,10 +1517,8 @@ pub fn install(demo: bool) -> Result<()> {
     // still missing here, where there is a terminal to read it in, rather than
     // leaving the user to meet it as a locked tool inside the client.
     match Config::load() {
-        // Installing is not serving, so this leans on the cached flag rather
-        // than going out to Supabase: the next `craft mcp` refreshes it.
-        Ok(cfg) => {
-            if let Err(reason) = unlock(cfg.tier()) {
+        Ok(_) => {
+            if let Err(reason) = unlock() {
                 println!("  {} {reason}\n", paint("·", ore::iron()));
             }
         }
@@ -2136,7 +2128,7 @@ mod tests {
         let error = result["structuredContent"]["error"]
             .as_str()
             .unwrap_or_default();
-        assert!(error.contains("craft subscribe"), "got {error}");
+        assert!(error.contains("craft login"), "got {error}");
     }
 
     #[tokio::test]
@@ -2227,29 +2219,13 @@ mod tests {
         assert!(instructions.contains("synthetic"), "got {instructions}");
     }
 
-    #[test]
-    fn the_gate_wants_a_subscription() {
-        let err = crate::license::gate(None, "craft mcp").unwrap_err();
-        assert!(err.contains("craft subscribe"), "got {err}");
-        assert!(
-            err.contains("craft mcp --demo"),
-            "no way out for a non-subscriber, named: {err}"
-        );
-        assert!(
-            err.contains("craft login"),
-            "a subscriber on a new machine is left guessing: {err}"
-        );
-
-        // The one plan runs the live server, and so does a subscription
-        // taken when there were three.
-        assert!(crate::license::gate(Some(crate::license::Tier::Basic), "craft mcp").is_ok());
-        assert!(crate::license::gate(Some(crate::license::Tier::Pro), "craft mcp").is_ok());
-    }
-
     fn locked_server() -> Server {
         Server {
             cfg: Config::default(),
-            source: Source::Locked(crate::license::gate(None, "craft mcp").unwrap_err()),
+            source: Source::Locked(
+                "not logged in — run `craft login` in a terminal, then restart the MCP client"
+                    .into(),
+            ),
             property: None,
             cache: HashMap::new(),
         }
@@ -2257,7 +2233,7 @@ mod tests {
 
     /// The gate must never take the process down with it: a client reads an
     /// early exit as "server disconnected", which points at the pipes instead
-    /// of the subscription.
+    /// of the missing login.
     #[tokio::test]
     async fn a_locked_server_still_shakes_hands_and_lists_its_tools() {
         let mut server = locked_server();
@@ -2269,7 +2245,7 @@ mod tests {
         assert!(reply["error"].is_null(), "handshake failed: {reply}");
         let instructions = reply["result"]["instructions"].as_str().unwrap_or_default();
         assert!(
-            instructions.contains("craft subscribe"),
+            instructions.contains("craft login"),
             "the handshake keeps the reason to itself: {instructions}"
         );
 
@@ -2293,7 +2269,7 @@ mod tests {
         let error = result["structuredContent"]["error"]
             .as_str()
             .unwrap_or_default();
-        assert!(error.contains("craft subscribe"), "got {error}");
+        assert!(error.contains("craft login"), "got {error}");
         assert!(
             !error.contains('\n'),
             "terminal wrapping leaked into JSON: {error}"
