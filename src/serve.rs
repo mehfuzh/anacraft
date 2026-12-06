@@ -67,16 +67,12 @@ const IDLE_TICK: Duration = Duration::from_secs(20);
 
 /// The plan `craft serve` is part of.
 ///
-/// Elite, the same one `craft mcp` is on, because it is the same kind of
-/// thing: the binary standing up a service for something else to talk to,
-/// rather than printing an answer to the person who typed the command. One
-/// plan covers both, so somebody wiring a Lovable app into an assistant is
-/// never asked to reason about two.
+/// The one plan, the same as every other paid command.
 ///
 /// It gates the API, not the command. `craft serve` starts for anybody — the
 /// page it opens is where somebody signs in and, if they need to, subscribes,
 /// and a server that refused to start would leave them nowhere to do either.
-const PLAN: Tier = Tier::Elite;
+const PLAN: Tier = Tier::Basic;
 
 /// Where this server is reachable, and the one ingredient its token is not
 /// derived from.
@@ -1148,12 +1144,12 @@ impl Fail {
 
     /// A plan is missing, and the answer carries where to get one. A 402 that
     /// only said no would leave every caller to hard-code a Stripe link.
-    fn unpaid(plan: Tier, message: String) -> Fail {
+    fn unpaid(message: String) -> Fail {
         Fail {
             status: StatusCode::PAYMENT_REQUIRED,
             code: "payment_required",
             message,
-            checkout: Some(crate::subscribe_url(plan).to_string()),
+            checkout: Some(crate::SUBSCRIBE_URL.to_string()),
         }
     }
 }
@@ -1266,10 +1262,9 @@ async fn session(State(app): State<Arc<App>>) -> Answer {
     let tier = license::sync(&cfg).await;
     out["subscribed"] = json!(tier.is_some());
     out["tier"] = json!(tier.map(|t| t.name()));
-    // What a page actually needs to know is not whether somebody pays for
-    // something, but whether what they pay for opens this. The ladder stays
-    // here rather than being reimplemented in JavaScript.
-    out["entitled"] = json!(tier.is_some_and(|have| have.meets(PLAN)));
+    // Kept beside `subscribed` for pages written when there were three
+    // plans; with one, any live subscription opens everything.
+    out["entitled"] = json!(tier.is_some());
     out["plan"] = json!(PLAN.name());
     out["plan_price"] = json!(PLAN.monthly());
     Ok(Json(out))
@@ -1368,7 +1363,7 @@ async fn session_end(State(app): State<Arc<App>>) -> Answer {
 async fn subscription(State(app): State<Arc<App>>) -> Answer {
     if app.demo {
         return Ok(Json(
-            json!({ "subscribed": true, "tier": "elite", "entitled": true, "demo": true, "plans": [] }),
+            json!({ "subscribed": true, "tier": "basic", "entitled": true, "demo": true, "plans": [] }),
         ));
     }
     let cfg = Config::load().map_err(Fail::from)?;
@@ -1378,8 +1373,6 @@ async fn subscription(State(app): State<Arc<App>>) -> Answer {
         "tier": tier.map(|t| t.name()),
         "plans": [
             { "plan": "basic", "price": Tier::Basic.monthly() },
-            { "plan": "pro", "price": Tier::Pro.monthly() },
-            { "plan": "elite", "price": Tier::Elite.monthly() },
         ],
     })))
 }
@@ -1396,12 +1389,12 @@ async fn checkout(State(app): State<Arc<App>>, Json(body): Json<Checkout>) -> An
     if app.demo {
         return Err(demo_only("starting a checkout"));
     }
-    let plan = match body.plan.as_deref() {
-        None => PLAN,
-        Some(name) => {
-            Tier::parse(name).ok_or_else(|| Fail::bad("plan has to be basic, pro or elite"))?
-        }
-    };
+    // One plan. A name is still accepted from a page written when there
+    // were three, and every one of them opens the same checkout.
+    if let Some(name) = body.plan.as_deref() {
+        Tier::parse(name).ok_or_else(|| Fail::bad("plan has to be basic"))?;
+    }
+    let plan = PLAN;
     let account = Auth::account()
         .map_err(Fail::from)?
         .ok_or_else(Fail::cold)?;
@@ -1412,7 +1405,7 @@ async fn checkout(State(app): State<Arc<App>>, Json(body): Json<Checkout>) -> An
     let _ = license::claim(&token, &account).await;
 
     Ok(Json(json!({
-        "url": license::checkout_url(crate::subscribe_url(plan), &token, account.email.as_deref()),
+        "url": license::checkout_url(crate::SUBSCRIBE_URL, &token, account.email.as_deref()),
         "token": token,
         "plan": plan.name(),
     })))
@@ -1864,7 +1857,7 @@ fn demo_session() -> Value {
         "state": "signed_in",
         "demo": true,
         "subscribed": true,
-        "tier": "elite",
+        "tier": "basic",
         "entitled": true,
         "theme": crate::theme::palette().name,
         "version": env!("CARGO_PKG_VERSION"),
@@ -2049,7 +2042,7 @@ async fn require(what: &str) -> std::result::Result<(), Fail> {
 
 async fn require_in(ctx: &Ctx, what: &str) -> std::result::Result<(), Fail> {
     let have = ctx.tier().await.map_err(Fail::from)?;
-    license::gate(have, PLAN, what).map_err(|message| Fail::unpaid(PLAN, message))
+    license::gate(have, what).map_err(Fail::unpaid)
 }
 
 /// `properties/397412345` and `397412345` are the same property, and a caller
@@ -2453,7 +2446,7 @@ mod tests {
 
     #[test]
     fn a_refusal_for_a_missing_plan_says_where_to_get_one() {
-        let fail = Fail::unpaid(Tier::Basic, "registering a tag needs a plan".into());
+        let fail = Fail::unpaid("registering a tag needs a plan".into());
         assert_eq!(fail.status, StatusCode::PAYMENT_REQUIRED);
         assert!(fail
             .checkout

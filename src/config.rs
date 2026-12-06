@@ -144,8 +144,8 @@ pub struct Config {
     /// anybody can edit: a preference, not an entitlement.
     #[serde(default, skip_serializing_if = "is_false")]
     pub supporter: bool,
-    /// Which of the three plans that subscription is on: `basic`, `pro` or
-    /// `elite`. Kept beside `supporter` — the flag says the person has paid,
+    /// Which plan that subscription is on: `basic`, or `pro` / `elite` for one
+    /// taken when three were sold (they unlock the same things now). Kept beside `supporter` — the flag says the person has paid,
     /// this says for what — and written by the same lookup, so the two are
     /// never out of step for long. A subscription that predates plans has no
     /// tier, which reads as Basic ([`Config::tier`]).

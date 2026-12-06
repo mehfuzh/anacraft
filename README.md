@@ -70,16 +70,16 @@ property and its web data stream and hands you the gtag.js snippet with your
 measurement id already in it, with a copy button — nothing to install. Paste it
 into `<head>`, then `craft use <id>` here and `craft live` to watch the first
 visit arrive. The dashboard is part of the
-[Anacrafter Elite plan](https://anacraft.dev/pricing.html) ($9.99/month, the
-same one `craft mcp` is on); the paywall comes before anything is created in
-your Analytics account.
+[Anacrafter plan](https://anacraft.dev/pricing.html) ($2.99/month, the one
+subscription that covers every paid command); the paywall comes before anything
+is created in your Analytics account.
 
 Give it a domain that already has a property and it creates nothing — it finds
 that property and hands its tag back — so doing it twice is how you get the tag
 again, not how you end up with two properties splitting your traffic.
 
 Rather stay in the terminal? `craft configure yoursite.com` does the same thing
-in one command, on the $2.99 [Anacrafter plan](https://anacraft.dev/pricing.html),
+in one command, on the same [Anacrafter plan](https://anacraft.dev/pricing.html),
 and saves the property as the default. It asks Google for permission to write to
 your Analytics account when you run it, never at sign-in; see
 [docs/oauth-scopes.md](docs/oauth-scopes.md).
@@ -104,7 +104,7 @@ the same property and stream the hosted dashboard does, through the same two
 Admin API calls — and it can throw a property into Google's trash the way
 `craft delete --all` does, asking for the id twice before it will.
 
-It is part of the [Anacrafter Elite plan](https://anacraft.dev/pricing.html),
+It is part of the [Anacrafter plan](https://anacraft.dev/pricing.html),
 the same one `craft mcp` is on, so one subscription covers the tag and the
 assistant that reads the numbers afterwards. The command itself starts for
 anybody — the page is where you sign in and, if you need to, subscribe.
@@ -277,7 +277,7 @@ nothing without the number of ways it looked — and a check that could not run,
 because the Admin API was unreadable or the property was too quiet to judge, is
 reported as not run rather than as a pass.
 
-`craft audit` is part of the [Anacrafter Pro plan](https://anacraft.dev/pricing.html);
+`craft audit` is part of the [Anacrafter plan](https://anacraft.dev/pricing.html);
 `craft audit --demo` is not, and shows the whole shape of a report before
 anything is connected.
 
@@ -392,9 +392,9 @@ dotfile repo, and a URL that can post into your Slack is not.
 
 `--webhook` stays for cron, CI, and workspaces where you cannot install apps.
 
-`craft watch` to the terminal is part of the Anacrafter plan; delivering it to
-Slack is what Anacrafter Pro adds (the same command, a `--webhook`).
-`craft watch --demo` needs neither, so what an alert looks like can be seen
+`craft watch` is part of the Anacrafter plan, to the terminal and to Slack
+alike (the same command, a `--webhook`).
+`craft watch --demo` needs no subscription, so what an alert looks like can be seen
 before anything is paid for or wired up.
 
 ## The dashboard
@@ -501,11 +501,11 @@ browser inside your client's subprocess. Identical reports
 are cached for a minute so a chatty agent does not burn the GA4 quota that the
 dashboard needs.
 
-**Subscription.** `craft mcp` is the Anacrafter **Elite** plan — `craft subscribe`
-for the $2.99 starter, `--plan pro` / `--plan elite` for the two above it, and
+**Subscription.** `craft mcp` is part of the Anacrafter plan, $2.99/month —
+`craft subscribe` to start one, and
 [anacraft.dev/pricing](https://anacraft.dev/pricing.html) for what is on each
-side of that line. It opens Stripe,
-waits for the payment to clear, and writes `supporter = true` (and the plan)
+side of the free line. It opens Stripe,
+waits for the payment to clear, and writes `supporter = true`
 itself; the
 dashboard, `craft watch` and the MCP server re-check on launch and keep that
 line current. The
@@ -578,8 +578,7 @@ people's quota consumption.
 [anacraft.dev/app](https://anacraft.dev/app/) is the preferred route: sign in,
 **Create a new property**, and the property, data stream and tag are done
 without the console. `craft configure <domain>` does the same from a terminal.
-Both are part of a subscription — the dashboard on Elite, the command on
-Anacrafter — and nothing is created in the Analytics account until the payment
+Both are part of the one Anacrafter subscription, and nothing is created in the Analytics account until the payment
 clears. The rest of the Google side — access management, retention,
 key events, API enablement — is console work, and is documented in
 [Configure your analytics](https://anacraft.dev/setup-ga4.html).

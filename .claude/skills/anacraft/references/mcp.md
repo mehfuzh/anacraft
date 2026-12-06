@@ -108,9 +108,10 @@ What the transport does and does not do:
 Two preconditions, both checked at startup so the reason is known before the
 first tool call:
 
-1. **The Elite plan.** `craft mcp` is what Anacrafter **Elite** ($9.99/month) is
-   for — `craft subscribe` for the starter, `--plan elite` for this. The config
-   carries it as `supporter = true` and `tier = "elite"`. `--demo` skips this.
+1. **A subscription.** `craft mcp` is part of **Anacrafter** ($2.99/month, the
+   one plan) — `craft subscribe` starts it. The config carries it as
+   `supporter = true`; an older Pro or Elite subscription counts the same.
+   `--demo` skips this.
 2. **A stored token.** `craft login`, run in a terminal by a person. The server
    will not start an OAuth flow — a browser consent screen inside a client's
    subprocess is not something an agent can complete. `configure_site`, the one

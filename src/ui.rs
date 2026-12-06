@@ -507,9 +507,7 @@ struct Dash {
     live_every: Duration,
     /// Whether to wear the subscriber star in the header.
     supporter: bool,
-    /// The plan this machine is on, when one is. Worn on the supporter line so
-    /// a Pro or Elite knows the box is talking about the plan they bought,
-    /// rather than a plan the CLI believes on their behalf.
+    /// The plan this machine is on, when one is.
     tier: Option<crate::license::Tier>,
     /// Running on synthetic data. Only the demo lets `s` flip `supporter`, so
     /// the Anacrafter treatment can be looked at before it is paid for.
@@ -1838,12 +1836,11 @@ async fn event_loop(
                         // worth it, so it can wear the Anacrafter treatment on
                         // request. Gated to the demo: on real data the flag
                         // answers to the subscription lookup, and a key that
-                        // granted it would make the box meaningless. The preview
-                        // wears Pro so the higher plans get looked at too.
+                        // granted it would make the box meaningless.
                         KeyCode::Char('s') if dash.demo => {
                             dash.supporter = !dash.supporter;
                             dash.tier = if dash.supporter {
-                                Some(crate::license::Tier::Pro)
+                                Some(crate::license::Tier::Basic)
                             } else {
                                 None
                             };
@@ -2394,16 +2391,6 @@ fn supporter_box(dash: &Dash, width: u16) -> Paragraph<'static> {
                     "  ·  preview  ·  press s to switch back".to_string()
                 } else {
                     format!("  ·  {}", dash.supporter_line)
-                },
-                Style::default().fg(ore::stone()),
-            ),
-            Span::styled(
-                // The plan this machine is on, when the box has one to name.
-                // Matches `dash.supporter` rather than the config, so the demo
-                // preview reads the way a real dashboard would.
-                match dash.tier {
-                    Some(plan) if !dash.demo => format!("  ·  on {}", plan.label()),
-                    _ => String::new(),
                 },
                 Style::default().fg(ore::stone()),
             ),

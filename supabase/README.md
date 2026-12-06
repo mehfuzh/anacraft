@@ -79,12 +79,13 @@ case is recognisable rather than mysterious.
 
 ## Maker access
 
-`users.maker`, added by the `maker` migration, is Elite granted by hand and not
-by Stripe — currently, to anybody with push access to the anacraft repo.
-Where `comped` only ever grants `subscribed`, `maker` reaches `tier` too:
-`subscription_status` reads a maker row as `elite` even with no payment row
-behind it at all, because the point of the flag is "every gate opens", not
-"treat this like a $9.99 subscription".
+`users.maker`, added by the `maker` migration, is the subscription granted by
+hand and not by Stripe — currently, to anybody with push access to the anacraft
+repo. Where `comped` only ever grants `subscribed`, `maker` reaches `tier` too:
+`subscription_status` reads a maker row as `elite` (the top of the three tiers
+the column still knows, from before they were folded into the one Anacrafter
+plan) even with no payment row behind it at all, because the point of the flag
+is "every gate opens", not "treat this like a paid subscription".
 
 It is the one column on `users` nothing writes by hand — `sync_makers` is the
 only path, and it is a full sync rather than a grant: it takes the current

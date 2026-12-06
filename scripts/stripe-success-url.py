@@ -30,7 +30,7 @@ from stripe_api import call, each  # noqa: E402
 # buttons point at. Matched on the metadata tag `stripe-plans.py` stamps on its
 # own links rather than on `url`, because the short code in a URL is not the
 # link's id and the Basic link predates tags and keeps working alongside.
-PLANS = {"basic", "pro", "elite"}
+PLANS = {"basic"}
 
 # The Basic link predates the metadata tag, so it is recognised by its URL.
 BASIC_LINK = "https://buy.stripe.com/3cIdR93sU4SbfECab79MY02"

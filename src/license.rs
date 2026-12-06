@@ -41,13 +41,15 @@ use std::path::PathBuf;
 use crate::auth::Account;
 use crate::config::Config;
 
-/// One of the three Anacraft plans, in the order somebody climbs them.
+/// The plan a subscription is on, as the service spells it.
 ///
-/// Basic — $2.99 — is `craft configure` and `craft watch`. Pro — $5.99 — adds
-/// `craft audit` and Slack alerts. Elite — $9.99 — adds `craft mcp` and the
-/// rest of the AI-tool integration. A plan contains everything below it, so every gate is one
-/// `meets` comparison and every dollar figure lives here, once.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, clap::ValueEnum)]
+/// Anacraft sells one plan — Anacrafter, $2.99 a month — and it unlocks
+/// everything: `craft configure`, `craft watch` and its Slack alerts,
+/// `craft audit`, `craft mcp` and `craft serve`'s API. `Pro` and `Elite` are
+/// the two plans that were sold above it for a while; the service still
+/// reports them for a subscriber who took one, and they unlock the same
+/// things. Every dollar figure lives here, once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     Basic,
     Pro,
@@ -55,16 +57,7 @@ pub enum Tier {
 }
 
 impl Tier {
-    /// 1, 2, 3 — the order the plans climb in, which is what `meets` compares.
-    pub fn level(self) -> u8 {
-        match self {
-            Tier::Basic => 1,
-            Tier::Pro => 2,
-            Tier::Elite => 3,
-        }
-    }
-
-    /// The word the config and the service use, lowercase: `tier = "elite"`.
+    /// The word the config and the service use, lowercase: `tier = "basic"`.
     pub fn name(self) -> &'static str {
         match self {
             Tier::Basic => "basic",
@@ -82,30 +75,15 @@ impl Tier {
         }
     }
 
-    /// The name the site and the dashboard wear. Basic keeps the plain word —
-    /// "Anacrafter" is the plan that has been sold since the start — and the
-    /// two above it tag theirs on.
+    /// The name the site and the dashboard wear. One plan, one name — an
+    /// older Pro or Elite subscription is the same plan now.
     pub fn label(self) -> &'static str {
-        match self {
-            Tier::Basic => "Anacrafter",
-            Tier::Pro => "Anacrafter Pro",
-            Tier::Elite => "Anacrafter Elite",
-        }
+        "Anacrafter"
     }
 
     /// The monthly line, quoted in the ask and by `craft subscribe`.
     pub fn monthly(self) -> &'static str {
-        match self {
-            Tier::Basic => "$2.99/month",
-            Tier::Pro => "$5.99/month",
-            Tier::Elite => "$9.99/month",
-        }
-    }
-
-    /// Whether this plan includes `required` — true when they are the same or
-    /// this is the one above it.
-    pub fn meets(self, required: Tier) -> bool {
-        self.level() >= required.level()
+        "$2.99/month"
     }
 }
 
@@ -253,8 +231,7 @@ impl Status {
 
     /// The plan a live subscription is on.
     ///
-    /// A subscription that is not live has no plan at all — a cancelled Elite
-    /// subscription is not Pro. And a live one with no tier to read is Basic:
+    /// A subscription that is not live has no plan at all. And a live one with no tier to read is Basic:
     /// the row predates tiers, and Basic is what the $2.99 subscription always
     /// was, so nobody is ever downgraded by an older record.
     pub fn tier(&self) -> Option<Tier> {
@@ -755,8 +732,8 @@ fn verdict(status: &Status) -> Option<bool> {
 /// Returns whether anything changed, so a check that finds what it expected can
 /// stay quiet. The config round-trips whole; these are the only fields touched.
 ///
-/// `None` clears both: a cancelled subscription is not a Pro, it is just a
-/// subscriber who stopped.
+/// `None` clears both: a cancelled subscription is not on a plan, it is
+/// just a subscriber who stopped.
 pub fn set_plan(tier: Option<Tier>) -> Result<bool> {
     let mut cfg = crate::config::Config::load()?;
     if cfg.supporter == tier.is_some() && cfg.tier == tier {
@@ -843,19 +820,17 @@ fn line_from_seed(seed: &[u8]) -> &'static str {
 /// bails with it. `command` names the caller, because "run this with --demo"
 /// is only useful advice if it names the thing to run.
 ///
-/// `tier` is the plan this machine is on — the cached answer from [`sync`] —
-/// and `required` is the plan the command needs. Two shapes of refusal come
-/// out of that: somebody with no subscription at all is told how to start one,
-/// and somebody on a lower plan is told which plan has the thing they are
-/// reaching for, because moving up is a different and smaller decision.
+/// `tier` is the plan this machine is on — the cached answer from [`sync`].
+/// There is one plan, so any live subscription opens every gate; a `pro` or
+/// `elite` row is a subscriber from when there were three, and they keep
+/// everything they had.
 ///
-/// It is a soft gate either way. The answer it consults is a line of TOML in a
-/// config anybody can edit, in a binary anybody can rebuild — the point is to
-/// ask honestly, not to be unpickable.
-pub fn gate(tier: Option<Tier>, required: Tier, command: &str) -> std::result::Result<(), String> {
+/// It is a soft gate. The answer it consults is a line of TOML in a config
+/// anybody can edit, in a binary anybody can rebuild — the point is to ask
+/// honestly, not to be unpickable.
+pub fn gate(tier: Option<Tier>, command: &str) -> std::result::Result<(), String> {
     match tier {
-        Some(have) if have.meets(required) => Ok(()),
-        Some(have) => Err(upgrade(have, required, command)),
+        Some(_) => Ok(()),
         None => Err(subscribe_first(command)),
     }
 }
@@ -863,36 +838,15 @@ pub fn gate(tier: Option<Tier>, required: Tier, command: &str) -> std::result::R
 /// The ask for somebody who has not subscribed at all.
 fn subscribe_first(command: &str) -> String {
     format!(
-        "{command} is part of the Anacraft subscription.\n     \
+        "{command} is part of the Anacraft subscription ({}).\n     \
          Run `craft subscribe` to start one — it writes the plan into {} \
          once the payment clears. Already subscribed on another machine? \
          `craft login` with the same Google account, then `craft subscribe --check`.\n     \
          `{command} --demo` runs on synthetic data and needs no subscription.",
+        Tier::Basic.monthly(),
         crate::config::Config::path()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| "your config".into())
-    )
-}
-
-/// The ask for somebody whose plan is real but short of what they reached for.
-fn upgrade(have: Tier, required: Tier, command: &str) -> String {
-    // What the higher plan's price buys, in the words the site uses on it.
-    let worth_it = match required {
-        Tier::Pro => "craft audit and Slack alerts",
-        Tier::Elite => "craft mcp and the AI-tool integration",
-        Tier::Basic => "everything in the plan you already have",
-    };
-    format!(
-        "{command} is on Anacrafter {} ({}).\n     \
-         It needs Anacrafter {} ({}), which adds {}.\n     \
-         Run `craft subscribe --plan {}` to move up;\n     \
-         the change is billed going forward, not charged again.",
-        have.label(),
-        have.monthly(),
-        required.label(),
-        required.monthly(),
-        worth_it,
-        required.name(),
     )
 }
 
@@ -1372,21 +1326,10 @@ mod tests {
 
     #[test]
     fn a_subscription_that_is_not_live_has_no_plan_at_all() {
-        // A cancelled Elite is not Pro. The plan travels with the payment, so a
+        // A cancelled plan is no plan. It travels with the payment, so a
         // lapsed one stops answering for anything.
         let gone = parse("[{\"status\":\"canceled\",\"tier\":\"elite\"}]").unwrap();
         assert_eq!(gone.tier(), None);
-    }
-
-    #[test]
-    fn every_plan_contains_the_ones_below_it() {
-        assert!(Tier::Basic.meets(Tier::Basic));
-        assert!(!Tier::Basic.meets(Tier::Pro));
-        assert!(Tier::Pro.meets(Tier::Basic));
-        assert!(Tier::Pro.meets(Tier::Pro));
-        assert!(!Tier::Pro.meets(Tier::Elite));
-        assert!(Tier::Elite.meets(Tier::Basic));
-        assert!(Tier::Elite.meets(Tier::Elite));
     }
 
     #[test]
@@ -1394,13 +1337,11 @@ mod tests {
         assert_eq!(Tier::Basic.name(), "basic");
         assert_eq!(Tier::Pro.name(), "pro");
         assert_eq!(Tier::Elite.name(), "elite");
-        assert_eq!(Tier::Pro.label(), "Anacrafter Pro");
-        assert_eq!(Tier::Elite.label(), "Anacrafter Elite");
-        assert_eq!(Tier::Basic.monthly(), "$2.99/month");
-        assert_eq!(Tier::Pro.monthly(), "$5.99/month");
-        assert_eq!(Tier::Elite.monthly(), "$9.99/month");
-        assert_eq!(Tier::Pro.monthly(), "$5.99/month");
-        assert_eq!(Tier::Pro.name(), Tier::parse("pro").unwrap().name());
+        for tier in [Tier::Basic, Tier::Pro, Tier::Elite] {
+            assert_eq!(tier.label(), "Anacrafter");
+            assert_eq!(tier.monthly(), "$2.99/month");
+            assert_eq!(Tier::parse(tier.name()), Some(tier));
+        }
     }
 
     #[test]
@@ -1410,21 +1351,14 @@ mod tests {
     }
 
     #[test]
-    fn a_basic_subscriber_is_told_what_pro_adds() {
-        let err = gate(Some(Tier::Basic), Tier::Pro, "Slack alerts").unwrap_err();
-        assert!(err.contains("Anacrafter Pro"), "got {err}");
-        assert!(err.contains("$5.99"), "no price in the ask: {err}");
-        assert!(
-            err.contains("craft subscribe --plan pro"),
-            "no way up: {err}"
-        );
-    }
-
-    #[test]
-    fn a_known_plan_and_a_new_one_pass_their_own_gate() {
-        assert!(gate(Some(Tier::Basic), Tier::Basic, "craft watch").is_ok());
-        assert!(gate(Some(Tier::Pro), Tier::Pro, "craft watch").is_ok());
-        assert!(gate(Some(Tier::Elite), Tier::Elite, "craft mcp").is_ok());
-        assert!(gate(None, Tier::Basic, "craft watch").is_err());
+    fn any_live_plan_opens_every_gate() {
+        for tier in [Tier::Basic, Tier::Pro, Tier::Elite] {
+            assert!(gate(Some(tier), "craft watch").is_ok());
+            assert!(gate(Some(tier), "craft audit").is_ok());
+            assert!(gate(Some(tier), "craft mcp").is_ok());
+        }
+        let err = gate(None, "craft mcp").unwrap_err();
+        assert!(err.contains("craft subscribe"), "no way in: {err}");
+        assert!(err.contains("$2.99"), "no price in the ask: {err}");
     }
 }

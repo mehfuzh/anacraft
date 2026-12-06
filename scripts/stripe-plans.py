@@ -1,146 +1,150 @@
 #!/usr/bin/env python3
-"""Create the three plans' prices and Payment Links.
+"""Bring Stripe down to the one plan: Anacrafter, $2.99 a month.
 
-Anacraft sells three plans. Basic is the $2.99 subscription that has always
-been sold, so it already exists — the link `SUBSCRIBE_URL` in src/main.rs opens,
-and the price it points at. Pro and Elite are new: each needs a monthly price
-and a Payment Link, and the URLs then go into
+For a while Anacraft sold three plans — Basic at $2.99, Pro at $5.99 and Elite
+at $9.99 — each with its own monthly price and Payment Link on the same
+product. Now the $2.99 plan includes everything, and this script retires the
+other two:
 
-    SUBSCRIBE_PRO_URL    in src/main.rs
-    SUBSCRIBE_ELITE_URL  in src/main.rs
-    and the three buttons on docs/pricing.html
+    1. checks the Basic link (`SUBSCRIBE_URL` in src/main.rs) is live and on
+       the $2.99 price
+    2. deactivates the Pro and Elite Payment Links, so nobody new can buy them
+       (Stripe shows its own "no longer available" page for an inactive link)
+    3. lists who is still subscribed at $5.99 or $9.99 and prints the
+       `stripe-migrate-subscribers.py` commands that move them onto $2.99
+    4. archives the $5.99 and $9.99 prices once nobody is left on them
 
-This is deliberately not the tool that decides what a price is. It finds the
-product the current $2.99 link is on, reuses the price that already charges a
-plan's amount per month, and only creates what is missing. Re-running it after
-everything exists prints the same three URLs and creates nothing.
+Archiving a price never touches a subscription already on it, but it is done
+last anyway, so the migration in step 3 still has both ids to work with.
 
     STRIPE_SECRET_KEY=sk_live_... python3 scripts/stripe-plans.py            # dry run
     STRIPE_SECRET_KEY=sk_live_... python3 scripts/stripe-plans.py --apply
 
-Dry run by default: creating a price is permanent and a Payment Link can be
-pointed at the wrong price. Neither of those is a thing an undo can take back.
+Dry run by default. Re-running after everything is retired changes nothing.
 """
 
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stripe_api import call, each  # noqa: E402
+from stripe_api import call, each, money  # noqa: E402
 
-# The amount that already exists. Keep in step with SUBSCRIBE_URL in
-# src/main.rs: the plan's price is found through this link's product, which is
-# what stops this script from inventing a second product and a second token.
+# The link `craft subscribe` and the pricing page open. Keep in step with
+# SUBSCRIBE_URL in src/main.rs and the button on docs/pricing.html.
 CURRENT_LINK = "https://buy.stripe.com/3cIdR93sU4SbfECab79MY02"
 
-# Plan name → (cents per month, the label the site wears). Keep the amounts in
-# step with Tier in src/license.rs and the names in the tiers migration.
-PLANS = {
-    "basic": (299, "Anacrafter"),
-    "pro": (599, "Anacrafter Pro"),
-    "elite": (999, "Anacrafter Elite"),
-}
+# The one plan, in minor units.
+KEEP_CENTS = 299
+
+# The retired plans: the metadata tag the old version of this script stamped
+# on their links, and the amount their prices charge.
+RETIRED = {"pro": 599, "elite": 999}
+
+LIVE = {"active", "trialing", "past_due"}
 
 APPLY = "--apply" in sys.argv
 
 
-def existing_link():
+def basic_link():
     for link in each("payment_links", {"expand[]": "data.line_items"}):
         if link["url"].rstrip("/") == CURRENT_LINK.rstrip("/"):
             return link
-    sys.exit(f"no payment link on this account has the URL {CURRENT_LINK}")
+    sys.exit(
+        f"\n  no payment link on this account has the URL {CURRENT_LINK}.\n"
+        "  this is not the account anacraft sells from — nothing was changed.\n"
+    )
 
 
-def existing_prices(product):
-    """amount/months → price id. A price can be archived; only live ones can
-    back a link, so an archived one counts as absent."""
+def monthly_prices(product):
+    """amount → [price], monthly USD prices on the product, live or archived."""
     found = {}
     for price in each("prices", {"product": product}):
-        if not price["active"]:
+        if (price.get("recurring") or {}).get("interval") != "month":
             continue
-        interval = (price.get("recurring") or {}).get("interval")
-        if interval != "month" or not price.get("unit_amount"):
+        if price.get("currency") != "usd" or not price.get("unit_amount"):
             continue
-        found[(price["unit_amount"], price["currency"])] = price["id"]
+        found.setdefault(price["unit_amount"], []).append(price)
     return found
 
 
-def plan_url(plan):
-    """The Payment Link a plan is already sold through, or None.
-
-    Basic is the link that has always been sold, which is what CURRENT_LINK is;
-    it predates the metadata tag this script stamps on the links it creates, so
-    it is matched by URL. Pro and Elite are recognised by their tag."""
-    if plan == "basic":
-        return CURRENT_LINK
-    for link in each("payment_links"):
-        if (link.get("metadata") or {}).get("plan") == plan:
-            return link["url"]
-    return None
+def live_subscriptions(price_id):
+    return [
+        s for s in each("subscriptions", {"price": price_id, "status": "all"})
+        if s["status"] in LIVE
+    ]
 
 
 def main():
-    link = existing_link()
-    product = link["line_items"]["data"][0]["price"]["product"]
-    have = existing_prices(product)
+    link = basic_link()
+    keep = link["line_items"]["data"][0]["price"]
+    product = keep["product"]
+    print(f"\n  product   {product}")
+    print(f"  keep      {keep['id']}  {money(keep['unit_amount'], keep['currency'])}/month"
+          f"  {link['url']}  active={str(link['active']).lower()}")
+    if keep["unit_amount"] != KEEP_CENTS:
+        sys.exit(f"\n  the Basic link charges {money(keep['unit_amount'], keep['currency'])}, "
+                 f"not {money(KEEP_CENTS, 'usd')} — stopping before changing anything\n")
+    if not link["active"]:
+        print("  !         the Basic link is inactive — nobody can subscribe until it is"
+              " reactivated in the dashboard")
 
-    print(f"\n  product  {product}\n")
-    created_price, created_link, reused = [], [], []
-
-    for plan, (cents, _label) in PLANS.items():
-        price_id = have.get((cents, "usd"))
-        if price_id:
-            reused.append(plan)
-        elif not APPLY:
-            print(f"  {plan:<6} needs a ${cents / 100:.2f}/month price (dry run)")
-            continue
+    # Stripe will not archive a product's default price, so the plan that
+    # stays has to be the default before a retired one can go.
+    current_default = call("GET", f"products/{product}").get("default_price")
+    if current_default != keep["id"]:
+        if APPLY:
+            call("POST", f"products/{product}", {"default_price": keep["id"]})
+            print(f"  default   {current_default} → {keep['id']}")
         else:
-            price_id = call("POST", "prices", {
-                "product": product,
-                "unit_amount": cents,
-                "currency": "usd",
-                "recurring[interval]": "month",
-                "nickname": f"Anacraft {plan} monthly",
-            })["id"]
-            created_price.append(plan)
+            print(f"  default   {current_default} → {keep['id']} (dry run)")
 
-        url = plan_url(plan)
-        if not url:
-            if not APPLY:
-                print(f"  {plan:<6} ${cents / 100:.2f}/month — needs a Payment Link (dry run)")
-                continue
-            url = call("POST", "payment_links", {
-                "line_items[0][price]": price_id,
-                "line_items[0][quantity]": 1,
-                # The success-redirect script finds the links it owns through
-                # this tag rather than by URL, so a re-run of that script
-                # covers a link this script has not created yet.
-                "metadata[plan]": plan,
-            })["url"]
-            created_link.append(plan)
-
-        print(f"  {plan:<6} {price_id}  {url}")
-
+    # 2. the links
     print()
-    if created_price:
-        print(f"  created prices:   {', '.join(created_price)}")
-    if created_link:
-        print(f"  created links:    {', '.join(created_link)}")
-    if reused:
-        print(f"  reused prices:    {', '.join(reused)}")
-    if not created_price and not created_link:
-        print("  everything already exists — nothing to create")
+    for retired_link in each("payment_links"):
+        plan = (retired_link.get("metadata") or {}).get("plan")
+        if plan not in RETIRED:
+            continue
+        if not retired_link["active"]:
+            print(f"  {plan:<6} link  {retired_link['url']}  already inactive")
+            continue
+        if APPLY:
+            call("POST", f"payment_links/{retired_link['id']}", {"active": "false"})
+            print(f"  {plan:<6} link  {retired_link['url']}  deactivated")
+        else:
+            print(f"  {plan:<6} link  {retired_link['url']}  would be deactivated")
+
+    # 3 + 4. the prices and who is on them
+    prices = monthly_prices(product)
+    waiting = []
+    print()
+    for plan, cents in RETIRED.items():
+        for price in prices.get(cents, []):
+            subs = live_subscriptions(price["id"])
+            label = f"{plan:<6} price {price['id']}  {money(cents, 'usd')}/month"
+            if subs:
+                waiting.append((plan, price["id"], len(subs)))
+                print(f"  {label}  {len(subs)} live subscriber(s) — not archived yet")
+                continue
+            if not price["active"]:
+                print(f"  {label}  already archived")
+            elif APPLY:
+                call("POST", f"prices/{price['id']}", {"active": "false"})
+                print(f"  {label}  archived")
+            else:
+                print(f"  {label}  would be archived")
+
+    if waiting:
+        print("\n  move them onto the $2.99 price (dry run first, then add --apply):\n")
+        for plan, price_id, count in waiting:
+            print(f"    python3 scripts/stripe-migrate-subscribers.py "
+                  f"--from {price_id} --to {keep['id']}      # {count} on {plan}")
+        print("\n  then re-run this script to archive the emptied prices. The webhook")
+        print("  records the new amount, which the tiers migration reads as basic.")
 
     if not APPLY:
-        print("\n  dry run — nothing was created. Re-run with --apply.")
-        print("\n  paste the basic/pro/elite URLs into:")
-        print("    SUBSCRIBE_URL, SUBSCRIBE_PRO_URL, SUBSCRIBE_ELITE_URL in src/main.rs")
-        print("    and the buttons on docs/pricing.html\n")
-        return
-
-    print("\n  paste the pro and elite URLs into SUBSCRIBE_PRO_URL and")
-    print("  SUBSCRIBE_ELITE_URL in src/main.rs, and all three onto the")
-    print("  buttons of docs/pricing.html\n")
+        print("\n  dry run — nothing was changed. Re-run with --apply.\n")
+    else:
+        print()
 
 
 if __name__ == "__main__":

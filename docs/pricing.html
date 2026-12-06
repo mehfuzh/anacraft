@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pricing — anacraft</title>
-<meta name="description" content="The dashboard and the one-shot reports are free. craft configure and craft watch are the Anacrafter (Basic) plan, craft audit and Slack alerts come with Pro, craft mcp with Elite — $2.99 to $9.99 a month, in the browser or with craft subscribe.">
+<meta name="description" content="The dashboard and the one-shot reports are free. craft configure, craft watch, craft audit, Slack alerts, craft mcp and craft serve are one plan, Anacrafter — $2.99 a month, in the browser or with craft subscribe.">
 <link rel="canonical" href="https://anacraft.dev/pricing.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/pricing.html">
 <meta property="og:title" content="Pricing — anacraft">
-<meta property="og:description" content="The dashboard and the one-shot reports are free. craft configure and craft watch are the Anacrafter (Basic) plan, craft audit and Slack alerts come with Pro, craft mcp with Elite — $2.99 to $9.99 a month, in the browser or with craft subscribe.">
+<meta property="og:description" content="The dashboard and the one-shot reports are free. craft configure, craft watch, craft audit, Slack alerts, craft mcp and craft serve are one plan, Anacrafter — $2.99 a month, in the browser or with craft subscribe.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -199,36 +199,13 @@
              text-transform: uppercase; color: var(--jade); margin-bottom: 10px; }
 
   /* ── the plans ─────────────────────────────────────── */
-  /* Three columns: the three plans, read left to right as a ladder — each is
-     the ones before it plus one more thing. The free half sits on its own
-     full-width row above them, because most of what anacraft does lives in
-     it, and a fourth column beside the money is what makes the money cramped. */
-  .plans { display: grid; grid-template-columns: repeat(3, 1fr);
-           grid-template-rows: auto auto auto auto 1fr auto auto auto;
+  /* Two columns: what is free, and the one plan that is not. The grid
+     stretches both cards to the taller one, and each card is a flex column
+     whose bullets take up the slack, so the two feet sit on the same line
+     however the copy above them wraps. Below 760px they stack (see the end of
+     this block). */
+  .plans { display: grid; grid-template-columns: 1fr 1fr;
            gap: 18px; margin: 34px 0 8px; }
-  .plans .plan:first-child { grid-column: 1 / -1; }
-  /* Row 1 is the free card. Rows 2-8 are the seven rows a paid card is made
-     of — name, fig, per, bullets, button, note, foot — and each paid card is a
-     subgrid over them rather than a column of its own. So a row is as tall as
-     the tallest card's content and every card's button starts on the same
-     line, however many lines the copy above or below it wraps to. The bullets
-     take the 1fr, which is what used to be the ul's flex-grow. Row gutters are
-     the card's own zero, not the 18px that separates the cards. */
-  @supports (grid-template-rows: subgrid) {
-    .plans .plan.paid { display: grid; grid-row: span 7;
-                        grid-template-rows: subgrid; row-gap: 0; }
-    /* The foot is bottom-of-the-card by flex; in its own row it reads from the
-       top like the rest of the copy. */
-    .plans .plan.paid .foot { margin-top: 0; }
-  }
-  /* One column: the cards stack, so there is nothing left to align across and
-     each goes back to being a flex column of its own. */
-  @media (max-width: 980px) {
-    .plans { grid-template-columns: 1fr; grid-template-rows: none; }
-    .plans .plan:first-child { grid-column: auto; }
-    .plans .plan.paid { display: flex; grid-row: auto; }
-    .plans .plan.paid .foot { margin-top: auto; }
-  }
   .plan { border: 1px solid var(--line-2); background: var(--panel); padding: 26px 26px 28px;
           display: flex; flex-direction: column; }
   .plan.paid { border-color: var(--jade-deep); }
@@ -243,11 +220,9 @@
   .plan li { font-size: 14.5px; margin-bottom: 9px; padding-left: 20px; position: relative; }
   .plan li::before { content: "▪"; position: absolute; left: 0; color: var(--jade-deep); }
   .plan.paid li::before { color: var(--gold); }
-  /* The two min-heights reserve the two lines a note usually runs to. The
-     subgrid above is what actually squares the rows up; these keep the cards
-     from looking cramped when a note happens to fit on one line, and are the
-     old alignment for a browser without subgrid, where the card is still a
-     flex column and the bullets' flex-grow pins the bottom. */
+  /* The two min-heights reserve the two lines a note usually runs to, so a
+     card does not look cramped when a note happens to fit on one line. The
+     bullets' flex-grow is what pins the foot to the bottom of the card. */
   .plan .foot { margin-top: auto; font-size: 13px; color: var(--dim); line-height: 1.5;
              min-height: 39px; }
 
@@ -441,7 +416,7 @@
 
 <div class="eyebrow">Pricing</div>
 <h1>Become an <em>Anacrafter.</em></h1>
-<div class="stamp">three plans · $2.99 to $9.99 a month · cancel any time</div>
+<div class="stamp">one plan · $2.99 a month · cancel any time</div>
 
 <div class="tldr">
   <div class="h">Where the line is</div>
@@ -450,11 +425,11 @@
   <p>Four things do more than show you the numbers. <code>craft configure</code> <b>creates</b> the
   GA4 property for a domain and hands you its tag; <code>craft audit</code> checks how the property is
   measuring and tells you what is wrong with it; <code>craft watch</code> checks the numbers against
-  their own recent normal and tells you what broke; <code>craft mcp</code> lets an assistant read the
-  site for you.
-  Those are the subscription, read as a ladder: Basic is what the original $2.99 plan was, Pro adds
-  the audit and Slack delivery of a watch, and Elite adds the MCP server. Every plan includes the ones below it, and
-  moving up is billed going forward, never charged again.</p>
+  their own recent normal and tells you what broke, in the terminal or in Slack; <code>craft mcp</code>
+  lets an assistant read the site for you.
+  Those are the subscription, and there is one of it: <b>Anacrafter</b>, $2.99 a month, with all four
+  in it and <code>craft serve</code> besides. No tiers to compare, nothing held back for a bigger plan — and if you
+  were on the old Pro or Elite plan, you keep everything you had.</p>
 </div>
 
 <div class="plans">
@@ -479,56 +454,24 @@
     <ul>
       <li><b>craft configure</b> — creates the GA4 property and its web stream,
         prints the tag</li>
-      <li><b>craft watch</b> — what moved further than it usually does, in the
-        terminal</li>
-      <li>Everything in Miner, which is most of it</li>
-      <li>One subscription, every machine you sign in on</li>
-    </ul>
-    <a class="buy" href="https://buy.stripe.com/3cIdR93sU4SbfECab79MY02" data-plan="basic" data-name="Anacrafter" data-value="2.99">Subscribe — $2.99/month</a>
-    <p class="then">Pay with your Google sign-in email, then <code>craft login</code> on any
-      machine.</p>
-    <div class="foot"><code>craft watch</code> has a <code>--demo</code> mode that needs
-      no subscription.</div>
-  </div>
-
-  <div class="plan paid">
-    <div class="name">★ Anacrafter Pro</div>
-    <div class="fig">$5.99</div>
-    <div class="per">per month · cancel any time</div>
-    <ul>
-      <li>Everything in Anacrafter</li>
       <li><b>craft audit</b> — sixteen checks on how the property is measuring,
         each finding graded and carrying what it means, and <code>--fix</code>
         to apply the ones GA4 can repair itself</li>
-      <li><b>craft watch → Slack</b> — the same drops, spikes and silences, to a
-        <a href="/alerts.html">Slack channel</a> instead of only the terminal</li>
-    </ul>
-    <a class="buy" href="https://buy.stripe.com/cNieVd1kMacvgIGab79MY03" data-plan="pro" data-name="Anacrafter Pro" data-value="5.99">Subscribe — $5.99/month</a>
-    <p class="then"><code>craft subscribe --plan pro</code> opens the same
-      Stripe page.</p>
-    <div class="foot">The tier for a site somebody is responsible for: what is wrong with
-      the measurement, and a channel to hear about it in. <code>craft audit --demo</code>
-      needs no subscription.</div>
-  </div>
-
-  <div class="plan paid">
-    <div class="name">★ Anacrafter Elite</div>
-    <div class="fig">$9.99</div>
-    <div class="per">per month · cancel any time</div>
-    <ul>
-      <li>Everything in Anacrafter Pro</li>
+      <li><b>craft watch</b> — what moved further than it usually does, in the
+        terminal or to a <a href="/alerts.html">Slack channel</a></li>
       <li><b>craft mcp</b> — the dashboard's numbers over the Model Context
         Protocol, for Claude Desktop or any MCP client</li>
       <li><b>craft serve</b> — the API and the page it opens: sign in,
         make the property, copy the tag, without a terminal</li>
-      <li><b>craft mcp --demo</b> and <b>craft serve --demo</b> stay ungated for
-        trying either out</li>
+      <li>Everything in Miner, which is most of it — and one subscription,
+        every machine you sign in on</li>
     </ul>
-    <a class="buy" href="https://buy.stripe.com/3cI7sL4wY98r8caern9MY04" data-plan="elite" data-name="Anacrafter Elite" data-value="9.99">Subscribe — $9.99/month</a>
-    <p class="then"><code>craft subscribe --plan elite</code> opens the same
-      Stripe page.</p>
-    <div class="foot"><code>craft mcp</code> is twelve tools; the assistant reads your
-      reports and can set a new site up, but never changes your default property.</div>
+    <a class="buy" href="https://buy.stripe.com/3cIdR93sU4SbfECab79MY02" data-plan="basic" data-name="Anacrafter" data-value="2.99">Subscribe — $2.99/month</a>
+    <p class="then">Pay with your Google sign-in email, then <code>craft login</code> on any
+      machine.</p>
+    <div class="foot"><code>craft watch</code>, <code>craft audit</code>, <code>craft mcp</code>
+      and <code>craft serve</code> each have a <code>--demo</code> mode that needs no
+      subscription.</div>
   </div>
 </div>
 
@@ -541,11 +484,12 @@
   <tr><td>craft login · props · use</td><td class="free">Free</td><td>Sign in, list properties, pick the default</td></tr>
   <tr><td>craft overview · pages · portals · realms · live</td><td class="free">Free</td><td>One-shot reports that print and exit</td></tr>
   <tr><td>craft theme · demo</td><td class="free">Free</td><td>Palettes, and the whole dashboard on synthetic data</td></tr>
-  <tr><td>craft audit</td><td class="sub">★ Pro</td><td>Sixteen checks on how the property is measuring rather than what it measured — key events that were never marked or never fire, outcomes arriving unmarked, measurement switched on and recording nothing, purchases without revenue, page views counted twice — and <code>--fix</code> applies the ones GA4 can repair itself</td></tr>
+  <tr><td>craft audit</td><td class="sub">★ Anacrafter</td><td>Sixteen checks on how the property is measuring rather than what it measured — key events that were never marked or never fire, outcomes arriving unmarked, measurement switched on and recording nothing, purchases without revenue, page views counted twice — and <code>--fix</code> applies the ones GA4 can repair itself</td></tr>
   <tr><td>craft watch</td><td class="sub">★ Anacrafter</td><td>Compares the last complete day against its own normal and reports what moved — to the terminal</td></tr>
-  <tr><td>craft slack</td><td class="sub">★ Pro</td><td>Picks the channel a watch posts to. Free to set up; the delivery <code>craft watch</code> makes of it is what Pro covers</td></tr>
-  <tr><td>craft mcp</td><td class="sub">★ Elite</td><td>Serves the same numbers over the Model Context Protocol, for Claude Desktop or any MCP client</td></tr>
-  <tr><td>craft subscribe --plan &lt;name&gt;</td><td class="sub">Any</td><td>Opens the buy page for <code>basic</code>, <code>pro</code> or <code>elite</code> — <code>--check</code> only reads where the account stands</td></tr>
+  <tr><td>craft slack</td><td class="sub">★ Anacrafter</td><td>Picks the channel a watch posts to. Free to set up; the delivery <code>craft watch</code> makes of it is what the subscription covers</td></tr>
+  <tr><td>craft mcp</td><td class="sub">★ Anacrafter</td><td>Serves the same numbers over the Model Context Protocol, for Claude Desktop or any MCP client</td></tr>
+  <tr><td>craft serve</td><td class="sub">★ Anacrafter</td><td>The local API and the page it opens — sign in, make the property, copy the tag — for a browser or an AI app builder instead of a terminal</td></tr>
+  <tr><td>craft subscribe</td><td class="free">Free</td><td>Opens the $2.99 checkout — <code>--check</code> only reads where the account stands</td></tr>
 </table>
 
 <h2>Starting one from the browser</h2>
@@ -611,10 +555,9 @@ writes the flag itself when it does.</p>
     from Apache-2.0 source. We are not going to pretend otherwise: no phone-home, no licence check
     on launch beyond the one keeping your own subscription current, and no telemetry anywhere in
     the binary.</p>
-    <p>So it is an honest ask rather than a lock — three plans, from the $2.99 that
-    always bought the setup command and the watch, up to Elite for the ones that
-    send you a Slack message or answer an assistant, from the people who wrote
-    them.</p>
+    <p>So it is an honest ask rather than a lock — $2.99 a month for the commands that
+    set a site up, check it, watch it and answer an assistant about it, from the
+    people who wrote them.</p>
   </div>
 
   <div class="note">
@@ -654,8 +597,9 @@ writes the flag itself when it does.</p>
   // Only the two parameters the checkout itself understands are carried across,
   // so a link somebody pastes around cannot smuggle anything else onto a
   // button. Anything else in the query string — a campaign tag, a ref — stays
-  // where it is. Every buy button gets it: the token that came from `craft
-  // subscribe --plan <name>` has to land on the very link that plan opens.
+  // where it is. There is one buy button now, but the loop stays a loop: the
+  // token that came from `craft subscribe` has to land on whatever link that
+  // command opens.
   (function () {
     var buys = document.querySelectorAll('a.buy');
     if (!buys.length) return;

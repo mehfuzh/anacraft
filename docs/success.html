@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>You are an Anacrafter — anacraft</title>
-<meta name="description" content="Your Anacrafter subscription is live. Sign in with craft login and craft watch and craft mcp unlock on every machine you use.">
+<meta name="description" content="Your Anacrafter subscription is live. Sign in with craft login and craft configure, audit, watch and mcp unlock on every machine you use.">
 <link rel="canonical" href="https://anacraft.dev/success.html">
 <meta name="robots" content="noindex, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/success.html">
 <meta property="og:title" content="You are an Anacrafter — anacraft">
-<meta property="og:description" content="Your Anacrafter subscription is live. Sign in with craft login and craft watch and craft mcp unlock on every machine you use.">
+<meta property="og:description" content="Your Anacrafter subscription is live. Sign in with craft login and craft configure, audit, watch and mcp unlock on every machine you use.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -333,8 +333,9 @@
 <div class="eyebrow">Thank you</div>
 <h1>You're in.</h1>
 <p class="lede">
-  The payment cleared. <code>craft watch</code> and <code>craft mcp</code> are yours, on
-  every machine you sign in on, for as long as you keep the subscription.
+  The payment cleared. <code>craft configure</code>, <code>craft audit</code>, <code>craft watch</code>
+  with its Slack alerts, <code>craft mcp</code> and <code>craft serve</code> are yours, on every machine
+  you sign in on, for as long as you keep the subscription.
 </p>
 
 <h2>One command left</h2>
@@ -408,23 +409,24 @@ and a person answers. Now go make the bars go up.</p>
    * payment from being counted as two.
    */
   (function () {
-    var PLANS = {
-      basic: ['Anacrafter', 2.99],
-      pro: ['Anacrafter Pro', 5.99],
-      elite: ['Anacrafter Elite', 9.99]
-    };
+    /* There is one plan now. `pro` and `elite` are still accepted because a
+     * success URL configured before the plans were folded into one carries
+     * them, but whatever the link says, what was sold is Anacrafter at $2.99 —
+     * and it is reported under one item id, so GA4 does not split one product
+     * across three names. */
+    var PLANS = { basic: 1, pro: 1, elite: 1 };
+    var SOLD = { id: 'basic', name: 'Anacrafter', price: 2.99 };
 
     var query = new URLSearchParams(location.search);
     var session = query.get('session_id');
     var plan = query.get('plan');
-    var sold = PLANS[plan];
-    if (!session || !sold || typeof gtag !== 'function') return;
+    if (!session || !PLANS[plan] || typeof gtag !== 'function') return;
 
     gtag('event', 'purchase', {
       transaction_id: session,
       currency: 'USD',
-      value: sold[1],
-      items: [{ item_id: plan, item_name: sold[0], price: sold[1], quantity: 1 }]
+      value: SOLD.price,
+      items: [{ item_id: SOLD.id, item_name: SOLD.name, price: SOLD.price, quantity: 1 }]
     });
 
     /* Take `plan` back out of the address bar, which disarms a refresh: the

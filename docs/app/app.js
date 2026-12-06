@@ -24,9 +24,12 @@ const SCOPE_EDIT = 'https://www.googleapis.com/auth/analytics.edit';
 const SCOPE = `openid email ${SCOPE_READ} ${SCOPE_EDIT}`;
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
-const PLAN = { tier: 'elite', label: 'Anacrafter Elite', monthly: '$9.99/month' };
+// One plan. `pro` and `elite` are still tiers a subscription row can carry —
+// the plans that existed before they were folded into this one — and they
+// unlock everything `basic` does, so any live subscription is enough.
+const PLAN = { tier: 'basic', label: 'Anacrafter', monthly: '$2.99/month' };
 const LEVEL = { basic: 1, pro: 2, elite: 3 };
-const CHECKOUT = 'https://buy.stripe.com/3cI7sL4wY98r8caern9MY04';
+const CHECKOUT = 'https://buy.stripe.com/3cIdR93sU4SbfECab79MY02';
 
 const DEMO = { id: 'demo', name: 'Contoso Labs (demo)', account: 'Anacraft demo' };
 const DEMO_TAG = 'G-DEMO1A2B3C4D';
@@ -747,16 +750,10 @@ function checkoutUrl(token, email) {
 
 function unlock(where) {
   if (where.paid) return location.replace('#/');
-  // `tier` rather than paid: somebody on a smaller plan is being asked to
-  // move up, which is a different sentence and a different button.
-  const subscribed = Boolean(where.tier);
   show('pay', 'unlock the tag',
-    h('h2', {}, subscribed ? 'This needs the Elite plan' : 'Unlock the tag'),
-    h('p', {}, subscribed
-      ? 'Your subscription is live, but the API is on Anacrafter Elite — the same plan craft mcp is ' +
-        'on. Moving up is billed going forward, not charged again.'
-      : 'The API is part of Anacrafter Elite — the same plan craft mcp is on, so one subscription ' +
-        'covers both the tag and the assistant that reads the numbers afterwards.'),
+    h('h2', {}, 'Unlock the tag'),
+    h('p', {}, 'The API is part of Anacrafter — the same plan craft mcp, craft audit and craft watch ' +
+      'are on, so one subscription covers the tag and the assistant that reads the numbers afterwards.'),
     h('div', { class: 'price' }, h('span', { class: 'fig' }, PLAN.monthly),
       h('span', { class: 'per' }, 'per month · cancel any time')),
     h('button', {
@@ -771,7 +768,7 @@ function unlock(where) {
           .catch(() => undefined);
         location.assign(`#/unlock/checkout?t=${token}`);
       },
-    }, subscribed ? 'Move up to Elite →' : 'Continue to checkout →'),
+    }, 'Continue to checkout →'),
     h('p', { class: 'fine' }, 'Stripe opens in a new tab; this page waits for it and takes you on by ' +
       'itself. Already subscribed? ', h('a', { class: 'lnk', href: '#/' }, 'check again')),
     h('div', { class: 'acts' },

@@ -296,12 +296,6 @@ enum Command {
     /// the config itself. The subscription is keyed to the Google account you
     /// signed in with, so a second machine only has to sign in.
     Subscribe {
-        /// Which plan to take — `basic` ($2.99, the Anacrafter),
-        /// `pro` ($5.99, adds Slack alerts) or `elite` ($9.99, adds
-        /// `craft mcp`). With no plan named, it opens the pricing page, where
-        /// the three stand side by side.
-        #[arg(long, value_enum)]
-        plan: Option<license::Tier>,
         /// Only look up where the account already stands. Opens no browser,
         /// so it is the one to run on a second machine or from a script.
         #[arg(long)]
@@ -389,7 +383,7 @@ async fn run() -> Result<()> {
             )
             .await
         }
-        Command::Subscribe { plan, check } => cmd_subscribe(plan, check).await,
+        Command::Subscribe { check } => cmd_subscribe(check).await,
         Command::Serve {
             port,
             no_open,
@@ -626,8 +620,8 @@ async fn run() -> Result<()> {
 /// the page its OAuth trip already ends on, rather than through a second tab.
 pub(crate) const PRICING_URL: &str = "https://anacraft.dev/pricing.html";
 
-/// Stripe's hosted page for the Basic plan — the Payment Link the pricing
-/// page's first Subscribe button points at, and the one place in the CLI that
+/// Stripe's hosted page for the plan — the Payment Link the pricing page's
+/// Subscribe button points at, and the one place in the CLI that
 /// goes straight there.
 ///
 /// That place is the button on the page Google's consent screen hands back
@@ -647,31 +641,7 @@ pub(crate) const PRICING_URL: &str = "https://anacraft.dev/pricing.html";
 /// land in both.
 pub(crate) const SUBSCRIBE_URL: &str = "https://buy.stripe.com/3cIdR93sU4SbfECab79MY02";
 
-/// The same two, for Pro and Elite — empty until those Payment Links exist.
-///
-/// A hardcoded link that 404s is worse than a plan that admits it is not ready,
-/// because the first one looks like it worked. So `craft subscribe --plan pro`
-/// (and `--plan elite`) checks its link first, and refuses with "not ready yet"
-/// until the real URL lands here — at which point `--plan` quotes the price and
-/// opens the checkout just like Basic does.
-const SUBSCRIBE_PRO_URL: &str = "https://buy.stripe.com/cNieVd1kMacvgIGab79MY03";
-const SUBSCRIBE_ELITE_URL: &str = "https://buy.stripe.com/3cI7sL4wY98r8caern9MY04";
-
-/// The Payment Link a plan's `craft subscribe --plan <name>` opens.
-///
-/// Empty means the plan is not for sale yet: the caller that puts these in
-/// front of a human checks first. Basic's is never empty — it is the plan the
-/// site has sold since the start.
-pub(crate) fn subscribe_url(plan: license::Tier) -> &'static str {
-    match plan {
-        license::Tier::Basic => SUBSCRIBE_URL,
-        license::Tier::Pro => SUBSCRIBE_PRO_URL,
-        license::Tier::Elite => SUBSCRIBE_ELITE_URL,
-    }
-}
-
-/// The price the dashboard's ask and `craft subscribe` quote when no plan is
-/// named — the entry plan, which is what a first ask is asking for.
+/// The price the dashboard's ask and `craft subscribe` quote — the one plan.
 pub(crate) fn price_line() -> &'static str {
     license::Tier::Basic.monthly()
 }
@@ -703,7 +673,7 @@ const CHECKOUT_POLL: std::time::Duration = std::time::Duration::from_secs(3);
 /// than asked for twice. That same first step is the whole of `--check`, and it is what
 /// makes a new laptop work — the record is keyed to the Google account, so
 /// signing in is all a second machine has to do.
-async fn cmd_subscribe(plan: Option<license::Tier>, check: bool) -> Result<()> {
+async fn cmd_subscribe(check: bool) -> Result<()> {
     let account = auth::Auth::account()?;
     let record = license::Record::load();
 
@@ -752,7 +722,7 @@ async fn cmd_subscribe(plan: Option<license::Tier>, check: bool) -> Result<()> {
     };
 
     if let Some(status) = &known {
-        if status.is_active() && should_skip_active_checkout(status, plan) {
+        if status.is_active() {
             return activated(status);
         }
     }
@@ -833,30 +803,9 @@ async fn cmd_subscribe(plan: Option<license::Tier>, check: bool) -> Result<()> {
         return Ok(());
     }
 
-    // A plan named means a specific checkout. A Payment Link that does not
-    // exist yet is worse than a plan that says so, so `--plan pro` and `--plan
-    // elite` admit they are not for sale until a real URL lands in
-    // SUBSCRIBE_PRO_URL / SUBSCRIBE_ELITE_URL. Basic has been sold since the
-    // start, and is never refused.
-    let (url, price) = match plan {
-        Some(pick) if subscribe_url(pick).is_empty() => {
-            println!(
-                "\n  {} the {} plan is not for sale yet — {} is {}\n",
-                paint(theme::glyph::STAR, ore::gold()),
-                bold(pick.label()),
-                bold("craft subscribe"),
-                price_line(),
-            );
-            return Ok(());
-        }
-        // A plan named opens that plan's own checkout — the person has already
-        // chosen, so the pricing page between them and the card field asks a
-        // question that just got answered.
-        Some(pick) => (subscribe_url(pick), pick.monthly()),
-        // No plan: the page, where the three stand side by side and the first
-        // click does the choosing.
-        None => (PRICING_URL, price_line()),
-    };
+    // The page rather than the card field: it is where what the plan
+    // includes is written down, and its Subscribe button is one click away.
+    let (url, price) = (PRICING_URL, price_line());
 
     // A fresh token per checkout: an old one belongs to the old subscription,
     // which is the wrong row for somebody resubscribing after a cancellation.
@@ -1023,19 +972,11 @@ fn activated(status: &license::Status) -> Result<()> {
     println!(
         "  {}\n",
         dim(
-            "craft configure and craft watch are unlocked on every plan, \
-             Slack alerts on Pro, craft mcp on Elite — and the dashboard \
-             wears a gold star"
+            "craft configure, craft watch and its Slack alerts, craft audit \
+             and craft mcp are unlocked — and the dashboard wears a gold star"
         )
     );
     Ok(())
-}
-
-fn should_skip_active_checkout(status: &license::Status, plan: Option<license::Tier>) -> bool {
-    let Some(current) = status.tier() else {
-        return false;
-    };
-    !matches!(plan, Some(target) if target > current)
 }
 
 async fn cmd_login() -> Result<()> {
@@ -1427,39 +1368,4 @@ async fn cmd_live(property: &str) -> Result<()> {
 
     println!("\n{}\n", panel_bottom());
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn status_for(tier: Option<license::Tier>) -> license::Status {
-        license::Status {
-            status: "active".into(),
-            since: None,
-            subscribed: Some(true),
-            founder: None,
-            tier: tier.map(|t| t.name().to_string()),
-        }
-    }
-
-    #[test]
-    fn basic_subscribers_can_upgrade_to_higher_plans() {
-        let basic = status_for(Some(license::Tier::Basic));
-        assert!(!should_skip_active_checkout(
-            &basic,
-            Some(license::Tier::Pro)
-        ));
-        assert!(!should_skip_active_checkout(
-            &basic,
-            Some(license::Tier::Elite)
-        ));
-
-        let pro = status_for(Some(license::Tier::Pro));
-        assert!(should_skip_active_checkout(&pro, Some(license::Tier::Pro)));
-        assert!(!should_skip_active_checkout(
-            &pro,
-            Some(license::Tier::Elite)
-        ));
-    }
 }

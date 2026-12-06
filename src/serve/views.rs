@@ -416,7 +416,7 @@ async fn stand(app: &App, ctx: &Ctx) -> std::result::Result<Stand, String> {
     if app.demo {
         return Ok(Stand::In {
             email: None,
-            tier: Some(Tier::Elite),
+            tier: Some(Tier::Basic),
         });
     }
     let signed_in = ctx.has_tokens().map_err(why)?;
@@ -436,7 +436,7 @@ async fn stand(app: &App, ctx: &Ctx) -> std::result::Result<Stand, String> {
     // Asked rather than cached: a page about to offer a checkout should not
     // offer one to somebody who paid on another laptop ten seconds ago.
     let tier = ctx.tier().await.map_err(why)?;
-    Ok(if tier.is_some_and(|have| have.meets(PLAN)) {
+    Ok(if tier.is_some() {
         Stand::In { email, tier }
     } else {
         Stand::Unpaid { email, tier }
@@ -621,32 +621,15 @@ async fn unlock(State(app): State<Arc<App>>, Extension(ctx): Extension<Ctx>) -> 
         }
     };
 
-    // `tier` rather than `entitled`: somebody already subscribed to a smaller
-    // plan is being asked to move up, which is a different sentence and a
-    // different button from being asked to subscribe.
-    let subscribed = tier.is_some();
     Ok(page(UnlockView {
         shell: shell.signed(email.as_deref(), tier),
         token: license::mint_token(),
-        heading: if subscribed {
-            "This needs the Elite plan"
-        } else {
-            "Unlock the tag"
-        },
-        body: if subscribed {
-            "Your subscription is live, but the API is on Anacrafter Elite — the same plan \
-             craft mcp is on. Moving up is billed going forward, not charged again."
-        } else {
-            "The API is part of Anacrafter Elite — the same plan craft mcp is on, so one \
-             subscription covers both the tag and the assistant that reads the numbers \
-             afterwards."
-        },
+        heading: "Unlock the tag",
+        body: "The API is part of the Anacrafter plan — the same one craft mcp, craft \
+               audit and craft watch are on, so one subscription covers the tag and the \
+               assistant that reads the numbers afterwards.",
         price: PLAN.monthly().to_string(),
-        action: if subscribed {
-            "Move up to Elite →"
-        } else {
-            "Continue to checkout →"
-        },
+        action: "Continue to checkout →",
         who: match email {
             Some(email) => format!("signed in as {email}"),
             None => String::new(),
@@ -692,7 +675,7 @@ async fn unlock_checkout(
     let _ = license::claim(&token, &account).await;
 
     Ok(Redirect::to(&license::checkout_url(
-        crate::subscribe_url(PLAN),
+        crate::SUBSCRIBE_URL,
         &token,
         account.email.as_deref(),
     ))
@@ -745,7 +728,7 @@ async fn unlock_waiting(
     };
     Ok(page(CheckoutView {
         shell: Shell::new("pay", "/unlock"),
-        url: license::checkout_url(crate::subscribe_url(PLAN), &token, email.as_deref()),
+        url: license::checkout_url(crate::SUBSCRIBE_URL, &token, email.as_deref()),
     }))
 }
 

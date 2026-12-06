@@ -180,8 +180,8 @@ never the other way round, so "page views look counted twice" is a finding and
 inside a GTM container, so it finds the tagging bugs that reach the data and
 not the ones that only show up in the container.
 
-Part of the Anacrafter **Pro** plan ($5.99), alongside Slack alerts; `--demo`
-is not, and shows the whole shape of a report. The same checks are available to an assistant as the `audit_site` MCP
+Part of the **Anacrafter** subscription ($2.99/month), alongside everything else
+that is paid; `--demo` is not, and shows the whole shape of a report. The same checks are available to an assistant as the `audit_site` MCP
 tool — see 8.
 
 ## 6. Alerts
@@ -225,10 +225,9 @@ meant to be safe to commit. Repeat alerts are
 suppressed per day via `~/.anacraft/watch.json`, recorded only after delivery
 succeeds.
 
-Watching in the terminal is the **Anacrafter** plan part of the subscription;
-delivering the alert to Slack is what **Pro** covers (`craft subscribe --plan
-pro`), and the gate around a `--webhook` run on a lower plan says exactly that.
-`--demo` is none of them and needs no subscription.
+Watching is part of the **Anacrafter** subscription ($2.99/month,
+`craft subscribe`), to the terminal and to Slack alike — there is no separate
+plan for the `--webhook`. `--demo` needs no subscription.
 
 ## 7. The dashboard
 
@@ -278,10 +277,10 @@ nothing.
 
 Three things to know before promising it will work:
 
-- **It needs the Elite plan.** `craft mcp` is what Anacrafter **Elite**
-  ($9.99/month) is for — `craft subscribe --plan elite`, then `supporter = true`
-  and `tier = "elite"` in `config.toml`. `--demo` is ungated. A Pro subscriber
-  is told "craft mcp is on Anacrafter Elite" and handed `--plan elite`.
+- **It needs a subscription.** `craft mcp` is part of **Anacrafter**
+  ($2.99/month, the only plan) — `craft subscribe`, then `supporter = true` in
+  `config.toml`. `--demo` is ungated. Anybody on the older Pro or Elite plans
+  already has it.
 - **It needs `craft login` to have been run first**, in a terminal. Every
   report is read-only, and the one writer — `configure_site` — works off the
   stored grant rather than opening a browser inside a client subprocess.
@@ -331,7 +330,7 @@ honoured. A pre-0.4 `~/.anacraft/config.json` is migrated on first run.
 active    = "397412345"
 theme     = "osaka-jade"   # for any property that doesn't name its own
 supporter = true           # set once a subscription is active
-tier      = "elite"        # "basic" | "pro" | "elite" — the plan that is active
+tier      = "basic"        # the plan that is active; "pro" / "elite" are older plans, same access
 
 [[property]]
 id           = "397412345"

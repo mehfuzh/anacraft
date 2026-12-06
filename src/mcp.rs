@@ -162,7 +162,7 @@ pub(crate) async fn build(demo: bool, property: Option<&str>) -> Result<Server> 
 /// missing. The `Err` is a message for a human and for the assistant relaying
 /// it, never a reason to stop serving — see `serve`.
 fn unlock(tier: Option<crate::license::Tier>) -> std::result::Result<Ga, String> {
-    crate::license::gate(tier, crate::license::Tier::Elite, "craft mcp")?;
+    crate::license::gate(tier, "craft mcp")?;
     login()?;
     // A client is not a place to open a browser, so this only builds the HTTP
     // client and reads the stored credentials; consent stays in `craft login`.
@@ -2229,7 +2229,7 @@ mod tests {
 
     #[test]
     fn the_gate_wants_a_subscription() {
-        let err = crate::license::gate(None, crate::license::Tier::Elite, "craft mcp").unwrap_err();
+        let err = crate::license::gate(None, "craft mcp").unwrap_err();
         assert!(err.contains("craft subscribe"), "got {err}");
         assert!(
             err.contains("craft mcp --demo"),
@@ -2240,38 +2240,16 @@ mod tests {
             "a subscriber on a new machine is left guessing: {err}"
         );
 
-        // Any plan runs the demo; the live server is Elite.
-        assert!(crate::license::gate(
-            Some(crate::license::Tier::Elite),
-            crate::license::Tier::Elite,
-            "craft mcp"
-        )
-        .is_ok());
-    }
-
-    /// Pro is real and not enough: it buys Slack alerts, not the MCP server,
-    /// and the refusal names the plan that does.
-    #[test]
-    fn a_pro_subscriber_is_told_what_elite_adds() {
-        let err = crate::license::gate(
-            Some(crate::license::Tier::Pro),
-            crate::license::Tier::Elite,
-            "craft mcp",
-        )
-        .unwrap_err();
-        assert!(err.contains("Anacrafter Elite"), "got {err}");
-        assert!(
-            err.contains("craft subscribe --plan elite"),
-            "no way up, named: {err}"
-        );
+        // The one plan runs the live server, and so does a subscription
+        // taken when there were three.
+        assert!(crate::license::gate(Some(crate::license::Tier::Basic), "craft mcp").is_ok());
+        assert!(crate::license::gate(Some(crate::license::Tier::Pro), "craft mcp").is_ok());
     }
 
     fn locked_server() -> Server {
         Server {
             cfg: Config::default(),
-            source: Source::Locked(
-                crate::license::gate(None, crate::license::Tier::Elite, "craft mcp").unwrap_err(),
-            ),
+            source: Source::Locked(crate::license::gate(None, "craft mcp").unwrap_err()),
             property: None,
             cache: HashMap::new(),
         }

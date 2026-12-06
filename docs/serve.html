@@ -351,7 +351,7 @@
 
 <div class="eyebrow">Guide</div>
 <h1>API reference</h1>
-<div class="stamp">craft serve · part of <a href="/pricing.html">Anacrafter Elite</a> · <code>--demo</code> needs no account · 127.0.0.1 only</div>
+<div class="stamp">craft serve · part of the <a href="/pricing.html">Anacrafter</a> plan · <code>--demo</code> needs no account · 127.0.0.1 only</div>
 
 <div class="tldr">
   <div class="h">What it does</div>
@@ -366,7 +366,7 @@
   only the copy on your own machine serves.</p>
   <p>The page is only the first caller. Every endpoint it uses is below, so a script, an editor
   extension or another service can register a tag the same way.</p>
-  <p>It is on <a href="/pricing.html">Anacrafter Elite</a>, the same plan <a href="/mcp.html"><code>craft
+  <p>It is on the $2.99 <a href="/pricing.html">Anacrafter</a> plan, the same one <a href="/mcp.html"><code>craft
   mcp</code></a> is on — one subscription for the tag and for the assistant that reads the numbers
   afterwards. The command starts for anybody: the page is where somebody signs in and, if they need
   to, subscribes, and a server that refused to start would leave them nowhere to do either.</p>
@@ -458,7 +458,7 @@ characters while doing it.</p>
   <tr><td>GET /v1/audit</td><td>What is wrong with how the property measures. Reads only.</td><td>plan</td></tr>
 </table>
 <p><b>token</b> means the bearer token and nothing else. <b>account</b> and <b>plan</b> both mean a
-Google account signed in with an Elite subscription on it: everything that reaches a real Analytics
+Google account signed in with an Anacrafter subscription on it: everything that reaches a real Analytics
 account goes through one door, and an account short of the plan gets a
 <a href="#errors">402 carrying a checkout URL</a> rather than a flat refusal. <code>--demo</code>
 needs neither.</p>
@@ -501,7 +501,7 @@ GET <span class="k">/v1/session</span>
 <span class="d">         "email": "you@example.com",</span>
 <span class="d">         "account_id": "1080…",</span>
 <span class="d">         "subscribed": true,</span>
-<span class="d">         "tier": "pro",</span>
+<span class="d">         "tier": "basic",</span>
 <span class="d">         "demo": false,</span>
 <span class="d">         "property": { "id": "397412345", "name": "My app" },</span>
 <span class="d">         "version": "0.25.0" }</span></pre>
@@ -596,7 +596,7 @@ caller from spending the API quota the dashboard needs.</p>
   <tr><th>Status</th><th>Code</th><th>Means</th></tr>
   <tr><td>400</td><td>bad_request</td><td>A parameter is missing or not the shape it has to be.</td></tr>
   <tr><td>401</td><td>unauthorized</td><td>No bearer token, or not one this server trusts.</td></tr>
-  <tr><td>402</td><td>payment_required</td><td>The account is not on Elite. <code>checkout_url</code> is where to
+  <tr><td>402</td><td>payment_required</td><td>The account has no Anacrafter subscription. <code>checkout_url</code> is where to
   fix that, already tied to the signed-in account.</td></tr>
   <tr><td>403</td><td>forbidden</td><td>Google refused: the account lacks Viewer on the property, or Editor on the account.</td></tr>
   <tr><td>404</td><td>not_found</td><td>No such property, stream, or route.</td></tr>

@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Grant maker (Elite) access to repo collaborators
+      - name: Grant maker access to repo collaborators
         env:
           # Listing collaborators needs push-access-level read on the repo.
           # The default token usually covers it; set MAKER_SYNC_TOKEN (a PAT
