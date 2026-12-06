@@ -5,7 +5,7 @@
 Please do not open public issues for security problems.
 
 Report vulnerabilities privately through GitHub's
-[private vulnerability reporting](https://github.com/smartloop-labs//security/advisories/new),
+[private vulnerability reporting](https://github.com/mehfuzh/anacraft/security/advisories/new),
 or email [support@smartloop.ai](mailto:support@smartloop.ai) with "SECURITY" in the subject.
 
 We aim to acknowledge reports within 3 business days and will keep you informed
