@@ -523,8 +523,31 @@ async fn crawl(site: &str, paths: &[String]) -> Value {
     json!({
         "robots_txt": { "status": robots.1, "content": if robots.1 == 200 || robots.1 == 0 { excerpt(&robots.3, 2000) } else { String::new() } },
         "sitemap_xml": { "status": sitemap.1, "urls": if sitemap.1 == 200 { sitemap.3.matches("<loc>").count() } else { 0 } },
-        "llms_txt": { "status": llms.1, "content": if llms.1 == 200 { excerpt(&llms.3, 400) } else { String::new() } },
+        "llms_txt": if llms.1 == 200 { llms_txt(&llms.3) } else { json!({ "status": llms.1 }) },
         "pages": pages,
+    })
+}
+
+/// llms.txt as the model sees it. It used to be the first 400 characters
+/// alone, and Claude read a file cut off mid-list as a truncated one, telling
+/// every site with a real llms.txt to fix it. So it gets a longer excerpt, the
+/// file's full length, whether the excerpt stops short of it, and every link
+/// in it, which are what the file is for.
+fn llms_txt(body: &str) -> Value {
+    const SHOWN: usize = 4000;
+    let chars = body.chars().count();
+    let links: Vec<&str> = body
+        .split("](")
+        .skip(1)
+        .filter_map(|rest| rest.split(')').next())
+        .filter(|url| !url.is_empty())
+        .collect();
+    json!({
+        "status": 200,
+        "chars": chars,
+        "excerpt_cut_at": if chars > SHOWN { Some(SHOWN) } else { None },
+        "links": links,
+        "content": body.chars().take(SHOWN).collect::<String>(),
     })
 }
 
@@ -1851,6 +1874,27 @@ pub fn capture() -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn llms_txt_is_sent_whole_with_its_links() {
+        let body = format!(
+            "# site\n\n- [MCP](https://x.dev/mcp.html): one\n- [Pricing](https://x.dev/pricing.html): two\n{}",
+            "words ".repeat(200)
+        );
+        let v = llms_txt(&body);
+        assert_eq!(v["chars"], body.chars().count());
+        assert!(v["excerpt_cut_at"].is_null());
+        assert_eq!(v["content"], body);
+        assert_eq!(
+            v["links"],
+            json!(["https://x.dev/mcp.html", "https://x.dev/pricing.html"])
+        );
+
+        let long = "a".repeat(5000);
+        let v = llms_txt(&long);
+        assert_eq!(v["excerpt_cut_at"], 4000);
+        assert_eq!(v["content"].as_str().unwrap().len(), 4000);
+    }
 
     #[test]
     fn a_page_says_what_it_is() {
