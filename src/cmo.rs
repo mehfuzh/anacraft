@@ -1792,6 +1792,62 @@ fn trim(v: f64) -> String {
     }
 }
 
+// ----------------------------------------------------------------- capture ---
+
+/// The audit page's picture of this screen: the demo audit drawn once per
+/// palette, as the dashboard's captures are, so the page can show whichever
+/// palette the visitor picked. Used by `make capture`.
+pub fn capture() -> Result<String> {
+    use ratatui::{backend::TestBackend, Terminal};
+
+    let sites = ["Contoso Labs", "Contoso Docs", "Contoso Shop"]
+        .iter()
+        .map(|title| Site {
+            title: title.to_string(),
+            last: None,
+        })
+        .collect();
+    let view = View {
+        site: "https://contoso.example".into(),
+        title: "Contoso Labs (demo)".into(),
+        sites,
+        position: 0,
+        at: None,
+        days: 28,
+        answer: demo(),
+        agent: "claude".into(),
+        demo: true,
+        property: String::new(),
+        notice: None,
+    };
+
+    let mut out = String::from("<div class=\"plate\">");
+    for palette in theme::THEMES.iter() {
+        if !theme::select(palette.name) {
+            anyhow::bail!("no palette named {}", palette.name);
+        }
+        let mut terminal = Terminal::new(TestBackend::new(132, 40))?;
+        let mut list = ListState::default().with_selected(Some(0));
+        terminal.draw(|frame| draw(frame, &view, &mut list, None))?;
+        let buffer = terminal.backend().buffer();
+        let hidden = if palette.name == "osaka-jade" {
+            ""
+        } else {
+            " hidden"
+        };
+        out.push_str(&format!(
+            "<pre class=\"dash\" data-theme=\"{}\"{hidden}>\
+             <span class=\"lyr bgl\" aria-hidden=\"true\">{}</span>\
+             <span class=\"lyr fgl\">{}</span></pre>",
+            palette.name,
+            crate::ui::plate(buffer, true),
+            crate::ui::plate(buffer, false),
+        ));
+    }
+    out.push_str("</div>\n");
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1859,60 +1915,4 @@ mod tests {
         let sum: f64 = report.pillars.iter().map(|p| p.earned).sum();
         assert_eq!(sum.round() as u32, report.score);
     }
-}
-
-// ----------------------------------------------------------------- capture ---
-
-/// The audit page's picture of this screen: the demo audit drawn once per
-/// palette, as the dashboard's captures are, so the page can show whichever
-/// palette the visitor picked. Used by `make capture`.
-pub fn capture() -> Result<String> {
-    use ratatui::{backend::TestBackend, Terminal};
-
-    let sites = ["Contoso Labs", "Contoso Docs", "Contoso Shop"]
-        .iter()
-        .map(|title| Site {
-            title: title.to_string(),
-            last: None,
-        })
-        .collect();
-    let view = View {
-        site: "https://contoso.example".into(),
-        title: "Contoso Labs (demo)".into(),
-        sites,
-        position: 0,
-        at: None,
-        days: 28,
-        answer: demo(),
-        agent: "claude".into(),
-        demo: true,
-        property: String::new(),
-        notice: None,
-    };
-
-    let mut out = String::from("<div class=\"plate\">");
-    for palette in theme::THEMES.iter() {
-        if !theme::select(palette.name) {
-            anyhow::bail!("no palette named {}", palette.name);
-        }
-        let mut terminal = Terminal::new(TestBackend::new(132, 40))?;
-        let mut list = ListState::default().with_selected(Some(0));
-        terminal.draw(|frame| draw(frame, &view, &mut list, None))?;
-        let buffer = terminal.backend().buffer();
-        let hidden = if palette.name == "osaka-jade" {
-            ""
-        } else {
-            " hidden"
-        };
-        out.push_str(&format!(
-            "<pre class=\"dash\" data-theme=\"{}\"{hidden}>\
-             <span class=\"lyr bgl\" aria-hidden=\"true\">{}</span>\
-             <span class=\"lyr fgl\">{}</span></pre>",
-            palette.name,
-            crate::ui::plate(buffer, true),
-            crate::ui::plate(buffer, false),
-        ));
-    }
-    out.push_str("</div>\n");
-    Ok(out)
 }
