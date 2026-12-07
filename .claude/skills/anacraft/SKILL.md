@@ -304,10 +304,9 @@ craft theme tokyo-night    # switch and persist
 craft --theme github dash  # one run only
 ```
 
-`osaka-jade` · `solarized-dark` · `tokyo-night` · `catppuccin` (default) ·
-`github` · `solarized-light` · `catppuccin-latte`. Darks first, then the two
-lights, so the dashboard's `t` key crosses the brightness line once a lap
-rather than four times. The ore vocabulary
+`catppuccin` (default) · `catppuccin-latte` · `github` · `osaka-jade` ·
+`solarized-dark` · `solarized-light` · `tokyo-night`. Alphabetical, and the
+dashboard's `t` key steps through them in the same order. The ore vocabulary
 — diamond, gold, redstone, lapis — is mapped onto whichever palette is selected,
 so the texture pack survives a swap.
 

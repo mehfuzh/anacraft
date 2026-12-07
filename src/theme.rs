@@ -188,20 +188,21 @@ pub const LIGHT: Palette = Palette {
     lapis: Color::Rgb(31, 88, 205),
 };
 
+/// Alphabetical by name, which is the order every list of them — `craft
+/// theme`, the docs, the site, the `t` key — shows them in.
 pub const THEMES: [&Palette; 7] = [
+    &CATPPUCCIN,
+    &LIGHT,
+    &GITHUB,
     &OSAKA_JADE,
     &SOLARIZED_DARK,
-    &TOKYO_NIGHT,
-    &CATPPUCCIN,
-    &GITHUB,
     &SOLARIZED_LIGHT,
-    &LIGHT,
+    &TOKYO_NIGHT,
 ];
 
 /// The palette in force until a config or `--theme` names another: Catppuccin
-/// Mocha. An index rather than a reordering of [`THEMES`], so `t` still steps
-/// through them in the order the docs list them.
-const DEFAULT: usize = 3;
+/// Mocha, which is also first alphabetically.
+const DEFAULT: usize = 0;
 
 static SELECTED: AtomicUsize = AtomicUsize::new(DEFAULT);
 static BORING: AtomicBool = AtomicBool::new(false);
@@ -561,5 +562,13 @@ mod default_tests {
     #[test]
     fn catppuccin_is_the_default() {
         assert_eq!(THEMES[DEFAULT].name, "catppuccin");
+    }
+
+    #[test]
+    fn the_themes_are_listed_alphabetically() {
+        let names: Vec<_> = THEMES.iter().map(|p| p.name).collect();
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        assert_eq!(names, sorted);
     }
 }

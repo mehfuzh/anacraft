@@ -439,7 +439,7 @@ craft theme tokyo-night    # switch and persist
 craft --theme github dash  # override for one run
 ```
 
-`osaka-jade` · `solarized-dark` · `tokyo-night` · `catppuccin` (default) · `github` · `solarized-light` · `catppuccin-latte`
+`catppuccin` (default) · `catppuccin-latte` · `github` · `osaka-jade` · `solarized-dark` · `solarized-light` · `tokyo-night`
 
 The ore vocabulary — diamond, gold, redstone, lapis — is mapped onto whichever
 palette is selected, so the texture pack survives a theme swap.

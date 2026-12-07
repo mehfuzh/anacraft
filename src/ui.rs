@@ -2235,6 +2235,10 @@ fn escape(text: &str, pin_wide: bool) -> String {
 /// Renders the demo dashboard for every palette, at both captures, as the
 /// two-plate HTML `docs/index.html` embeds between its capture markers, so
 /// the site always shows what the dashboard actually draws.
+/// The palette the website is drawn in — its `:root` — and so the capture it
+/// opens on. Kept in step with `DEFAULT` in scripts/gen-palettes.py.
+const SITE_PALETTE: &str = "osaka-jade";
+
 pub fn capture() -> Result<String> {
     use ratatui::backend::TestBackend;
 
@@ -2244,7 +2248,7 @@ pub fn capture() -> Result<String> {
         let class = if index == 0 { "wide" } else { "narrow" };
         out.push_str(&format!("<div class=\"plate {class}\">"));
 
-        for (nth, palette) in theme::THEMES.iter().enumerate() {
+        for palette in theme::THEMES.iter() {
             if !theme::select(palette.name) {
                 anyhow::bail!("no palette named {}", palette.name);
             }
@@ -2254,8 +2258,14 @@ pub fn capture() -> Result<String> {
             terminal.draw(|frame| draw(frame, &dash))?;
             let buffer = terminal.backend().buffer();
 
-            // Only the first is shown; the tabs unhide the others.
-            let hidden = if nth == 0 { "" } else { " hidden" };
+            // Only the site's own palette is shown; the tabs unhide the
+            // others. Osaka Jade is the page's `:root`, so the board it opens
+            // on has to match it, whatever order the tabs sit in.
+            let hidden = if palette.name == SITE_PALETTE {
+                ""
+            } else {
+                " hidden"
+            };
             out.push_str(&format!(
                 "<pre class=\"dash\" data-theme=\"{}\"{hidden}>\
                  <span class=\"lyr bgl\" aria-hidden=\"true\">{}</span>\

@@ -35,8 +35,8 @@ const DEMO = { id: 'demo', name: 'Contoso Labs (demo)', account: 'Anacraft demo'
 const DEMO_TAG = 'G-DEMO1A2B3C4D';
 
 // The order `src/theme.rs` lists them in, which is the order the chips sit.
-const THEMES = ['osaka-jade', 'catppuccin', 'github', 'tokyo-night', 'solarized-dark',
-  'solarized-light', 'catppuccin-latte'];
+const THEMES = ['catppuccin', 'catppuccin-latte', 'github', 'osaka-jade', 'solarized-dark',
+  'solarized-light', 'tokyo-night'];
 const DEFAULT_PAL = 'osaka-jade';
 
 /// How many properties a lookup for an existing stream reads, as
