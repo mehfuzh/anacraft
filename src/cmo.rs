@@ -706,6 +706,14 @@ pub async fn ask(ga: &Ga, facts: Value) -> Result<Answer> {
     serde_json::from_value(value).context("reading the CMO audit's answer")
 }
 
+/// This month's credits, without spending any: the service answers a balance
+/// check without calling Claude.
+pub async fn balance(ga: &Ga) -> Result<Credits> {
+    let token = ga.auth().access_token().await?;
+    let value = post(&token, json!({ "balance": true })).await?;
+    serde_json::from_value(value["credits"].clone()).context("reading the credit balance")
+}
+
 // ------------------------------------------------------------------- demo ---
 
 /// A synthetic answer in the shape a real one has, for `--demo`.
@@ -766,16 +774,29 @@ pub fn demo() -> Answer {
 /// What the screen shows.
 pub struct View {
     pub site: String,
+    /// The property's name, as the dashboard shows it.
+    pub title: String,
+    /// Which of the saved properties this is, and how many there are: Tab
+    /// walks them when there is more than one.
+    pub position: usize,
+    pub sites: usize,
     pub days: u32,
     pub answer: Answer,
     pub agent: String,
     pub demo: bool,
+    /// The GA4 property id, for saving a palette chosen here.
+    pub property: String,
+    /// Something to say as the screen opens, such as why Tab did not move.
+    pub notice: Option<String>,
 }
 
 /// What the person asked for when they left the screen.
 pub enum Exit {
     Quit,
     Rerun,
+    /// Tab: the next saved property. Shift-Tab: the one before.
+    Next,
+    Prev,
 }
 
 pub fn interactive() -> bool {
@@ -788,7 +809,10 @@ pub fn show(view: &mut View) -> Result<Exit> {
 
     let mut terminal = ratatui::init();
     let mut list = ListState::default().with_selected(Some(0));
-    let mut toast: Option<(String, std::time::Instant)> = None;
+    let mut toast: Option<(String, std::time::Instant)> = view
+        .notice
+        .take()
+        .map(|message| (message, std::time::Instant::now()));
     let fixes = view.answer.report.fixes.len();
 
     let exit = loop {
@@ -855,6 +879,20 @@ pub fn show(view: &mut View) -> Result<Exit> {
                 }
             }
             KeyCode::Char('r') if !view.demo => break Exit::Rerun,
+            KeyCode::Tab if view.sites > 1 => break Exit::Next,
+            KeyCode::BackTab if view.sites > 1 => break Exit::Prev,
+            // The dashboard's palette key, saved the same way: on the
+            // property when it is a saved one, so the dashboard opens in it.
+            KeyCode::Char('t') => {
+                let name = theme::cycle();
+                if let Ok(mut cfg) = crate::config::Config::load() {
+                    match cfg.properties.iter_mut().find(|p| p.id == view.property) {
+                        Some(p) => p.theme = Some(name.to_string()),
+                        None => cfg.theme = Some(name.to_string()),
+                    }
+                    let _ = cfg.save();
+                }
+            }
             _ => {}
         }
     };
@@ -883,18 +921,24 @@ fn impact_color(impact: &str) -> Color {
 }
 
 fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str>) {
+    use crate::ui::framed;
     let area = frame.area();
+    // The dashboard's ground, gutters and frames, so the audit reads as one
+    // more screen of the same tool rather than a different program.
     frame.render_widget(
         Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
         area,
     );
 
+    let narrow = area.width < 100;
     let [head, top, bottom, foot] = Layout::vertical([
-        Constraint::Length(1),
+        Constraint::Length(3),
         Constraint::Length(14),
         Constraint::Min(8),
-        Constraint::Length(1),
+        Constraint::Length(3),
     ])
+    .margin(if narrow { 0 } else { 1 })
+    .spacing(1)
     .areas(area);
 
     let report = &view.answer.report;
@@ -906,40 +950,63 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         .trim_end_matches('/');
     let mut header = vec![
         Span::styled(
-            format!(" {} CMO AUDIT ", glyph::PICKAXE),
+            format!(" {} ANACRAFT ", glyph::PICKAXE),
             Style::default()
-                .fg(theme::ink())
-                .bg(theme::accent())
+                .fg(ore::grass())
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!("  {host}  ·  last {} days  ·  {MODEL_LABEL}", view.days),
-            Style::default().fg(theme::sage()),
+            "CMO AUDIT · ",
+            Style::default()
+                .fg(theme::accent())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("{} ", view.title.to_uppercase()),
+            Style::default()
+                .fg(ore::diamond())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("· {host} · last {} days · {MODEL_LABEL} ", view.days),
+            Style::default().fg(ore::stone()),
         ),
     ];
+    if view.sites > 1 {
+        header.push(Span::styled(
+            format!("· site {} of {} ", view.position + 1, view.sites),
+            Style::default().fg(ore::stone()),
+        ));
+    }
     if view.demo {
         header.push(Span::styled(
-            "  ·  synthetic demo",
-            Style::default().fg(ore::gold()),
+            "· synthetic demo",
+            Style::default()
+                .fg(ore::gold())
+                .add_modifier(Modifier::BOLD),
         ));
     } else {
         header.push(Span::styled(
             format!(
-                "  ·  this audit {:.0} credits  ·  {:.0} of {:.0} left this month",
-                view.answer.cost_credits.ceil(),
+                "· {:.0} of {:.0} credits left",
                 credits.remaining.floor(),
                 credits.allowance
             ),
-            Style::default().fg(theme::sage()),
+            Style::default().fg(ore::xp()).add_modifier(Modifier::BOLD),
         ));
     }
-    frame.render_widget(Paragraph::new(Line::from(header)), head);
+    frame.render_widget(
+        Paragraph::new(Line::from(header)).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(ore::netherite()))
+                .style(Style::default().bg(theme::bg_lift())),
+        ),
+        head,
+    );
 
     // --- the score and the pillars -----------------------------------------
-    let panel = Block::default()
-        .borders(Borders::ALL)
-        .border_style(Style::default().fg(theme::shadow()))
-        .style(Style::default().bg(theme::bg()));
+    let panel = framed("SITE SCORE", "", ore::diamond());
     let inner = panel.inner(top);
     frame.render_widget(panel, top);
 
@@ -957,17 +1024,22 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         Line::from(vec![
             Span::styled(
                 "Audit score  ",
-                Style::default().add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(theme::fg())
+                    .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 format!(" {} ", report.verdict),
-                Style::default().fg(theme::ink()).bg(color),
+                Style::default()
+                    .fg(theme::ink())
+                    .bg(color)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(""),
         Line::from(Span::styled(
             report.summary.clone(),
-            Style::default().fg(theme::sage()),
+            Style::default().fg(ore::stone()),
         )),
     ]);
     frame.render_widget(
@@ -980,7 +1052,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
             "{:<14} {:<22} {:>9}  {}",
             "Pillar", "Points earned", "Score", "Open fixes"
         ),
-        Style::default().fg(theme::sage()),
+        Style::default().fg(ore::stone()),
     )])];
     let bar_cells = 22usize;
     for p in &report.pillars {
@@ -991,7 +1063,9 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         lines.push(Line::from(vec![
             Span::styled(
                 format!("{:<14} ", pillar_label(&p.key)),
-                Style::default().add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(theme::fg())
+                    .add_modifier(Modifier::BOLD),
             ),
             Span::styled(
                 glyph::FULL.to_string().repeat(filled),
@@ -999,12 +1073,12 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
             ),
             Span::styled(
                 glyph::EMPTY.to_string().repeat(bar_cells - filled),
-                Style::default().fg(theme::shadow()),
+                Style::default().fg(ore::netherite()),
             ),
-            Span::raw(format!(
-                " {:>9}",
-                format!("{} / {}", trim(p.earned), trim(p.max))
-            )),
+            Span::styled(
+                format!(" {:>9}", format!("{} / {}", trim(p.earned), trim(p.max))),
+                Style::default().fg(theme::fg()),
+            ),
             Span::styled(
                 format!(
                     "  {}",
@@ -1014,7 +1088,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                         n => format!("{n} fixes"),
                     }
                 ),
-                Style::default().fg(theme::sage()),
+                Style::default().fg(ore::stone()),
             ),
         ]));
     }
@@ -1022,7 +1096,9 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
 
     // --- the fixes ---------------------------------------------------------
     let [left, right] =
-        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(bottom);
+        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)])
+            .spacing(1)
+            .areas(bottom);
 
     let items: Vec<ListItem> = report
         .fixes
@@ -1033,23 +1109,16 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                     format!("{} {:<6} ", glyph::GEM, f.impact.to_uppercase()),
                     Style::default().fg(impact_color(&f.impact)),
                 ),
-                Span::raw(f.title.clone()),
+                Span::styled(f.title.clone(), Style::default().fg(theme::fg())),
             ]))
         })
         .collect();
     let fixes = List::new(items)
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(Style::default().fg(theme::shadow()))
-                .title(Span::styled(
-                    format!(" Recommended fixes · {} ", report.fixes.len()),
-                    Style::default()
-                        .fg(theme::accent())
-                        .add_modifier(Modifier::BOLD),
-                ))
-                .style(Style::default().bg(theme::bg())),
-        )
+        .block(framed(
+            &format!("RECOMMENDED FIXES · {}", report.fixes.len()),
+            "",
+            ore::gold(),
+        ))
         .highlight_style(
             Style::default()
                 .bg(theme::bg_lift())
@@ -1063,7 +1132,9 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
             let mut lines = vec![
                 Line::from(Span::styled(
                     f.title.clone(),
-                    Style::default().add_modifier(Modifier::BOLD),
+                    Style::default()
+                        .fg(ore::diamond())
+                        .add_modifier(Modifier::BOLD),
                 )),
                 Line::from(Span::styled(
                     format!(
@@ -1072,16 +1143,24 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                         f.impact,
                         f.effort
                     ),
-                    Style::default().fg(theme::sage()),
+                    Style::default().fg(ore::stone()),
                 )),
                 Line::from(""),
-                Line::from(f.why.clone()),
+                Line::from(Span::styled(
+                    f.why.clone(),
+                    Style::default().fg(theme::fg()),
+                )),
                 Line::from(""),
             ];
             for (i, step) in f.steps.iter().enumerate() {
                 lines.push(Line::from(vec![
-                    Span::styled(format!("{}. ", i + 1), Style::default().fg(theme::accent())),
-                    Span::raw(step.clone()),
+                    Span::styled(
+                        format!("{}. ", i + 1),
+                        Style::default()
+                            .fg(ore::gold())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(step.clone(), Style::default().fg(theme::fg())),
                 ]));
             }
             lines.push(Line::from(""));
@@ -1090,7 +1169,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                     "c copies this fix as a prompt for {} · g changes the agent",
                     agent_label(&view.agent)
                 ),
-                Style::default().fg(theme::sage()),
+                Style::default().fg(ore::stone()),
             )));
             Text::from(lines)
         }
@@ -1098,43 +1177,66 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     };
     frame.render_widget(
         Paragraph::new(detail).wrap(Wrap { trim: false }).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(Style::default().fg(theme::shadow()))
-                .style(Style::default().bg(theme::bg()))
-                .padding(ratatui::widgets::Padding::horizontal(1)),
+            framed("THE FIX", "", ore::emerald()).padding(ratatui::widgets::Padding::horizontal(1)),
         ),
         right,
     );
 
-    // --- keys --------------------------------------------------------------
-    let key = |k: &str, what: &str| {
+    // --- keys: the dashboard's hotbar ---------------------------------------
+    let wall = || Span::styled(" │ ", Style::default().fg(ore::netherite()));
+    let slot = |k: &str, label: &str| -> Vec<Span<'static>> {
         vec![
+            wall(),
             Span::styled(
-                format!(" [{k}]"),
+                format!("[{k}]"),
                 Style::default()
                     .fg(ore::gold())
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(what.to_string(), Style::default().fg(theme::sage())),
+            Span::styled(label.to_string(), Style::default().fg(ore::stone())),
         ]
     };
-    let mut spans = Vec::new();
-    spans.extend(key("↑↓", "fix"));
-    spans.extend(key("c", "copy fix prompt"));
-    spans.extend(key("a", "copy all"));
-    spans.extend(key("g", &format!("agent: {}", agent_label(&view.agent))));
-    if !view.demo {
-        spans.extend(key("r", "re-run"));
+    let item = |text: String| {
+        Span::styled(
+            text,
+            Style::default()
+                .fg(theme::accent())
+                .add_modifier(Modifier::BOLD),
+        )
+    };
+    let mut spans = vec![Span::raw(" ")];
+    spans.extend(slot("q", "quit"));
+    spans.extend(slot("↑↓", "fix"));
+    spans.extend(slot("c", "copy"));
+    spans.extend(slot("a", "copy all"));
+    if view.sites > 1 {
+        spans.extend(slot("tab", "next site"));
     }
-    spans.extend(key("q", "quit"));
+    if !view.demo {
+        spans.extend(slot("r", "re-run"));
+    }
+    spans.extend(slot("g", ""));
+    spans.push(item(agent_label(&view.agent).to_string()));
+    spans.extend(slot("t", ""));
+    spans.push(item(theme::palette().name.to_string()));
     if let Some(message) = toast {
+        spans.push(wall());
         spans.push(Span::styled(
-            format!("   ✓ {message}"),
-            Style::default().fg(ore::emerald()),
+            format!("✓ {message}"),
+            Style::default()
+                .fg(ore::emerald())
+                .add_modifier(Modifier::BOLD),
         ));
     }
-    frame.render_widget(Paragraph::new(Line::from(spans)), foot);
+    frame.render_widget(
+        Paragraph::new(Line::from(spans)).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(ore::netherite()))
+                .style(Style::default().bg(theme::bg_lift())),
+        ),
+        foot,
+    );
 }
 
 /// The score as a ring, drawn in braille, filled clockwise from the top.

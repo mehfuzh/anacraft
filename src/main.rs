@@ -213,6 +213,9 @@ enum Command {
         /// Run the CMO audit even when the output is json, for a script.
         #[arg(long)]
         ai: bool,
+        /// Show this month's CMO audit credits and spend none.
+        #[arg(long, conflicts_with_all = ["demo", "fix"])]
+        credits: bool,
     },
     /// Check the numbers against their own recent normal, and report what moved.
     ///
@@ -429,6 +432,7 @@ async fn run() -> Result<()> {
             demo,
             no_ai,
             ai,
+            credits,
         } => {
             audit::run(
                 &cfg,
@@ -438,6 +442,7 @@ async fn run() -> Result<()> {
                     format,
                     demo,
                     fix,
+                    credits,
                     ai: if no_ai {
                         Some(false)
                     } else if ai {

@@ -1594,6 +1594,8 @@ pub struct Options {
     /// The CMO audit: `Some(true)` forces it, `Some(false)` skips it, and
     /// `None` runs it when the report is panels for a person at a terminal.
     pub ai: Option<bool>,
+    /// Only say how many CMO audit credits are left this month.
+    pub credits: bool,
 }
 
 /// Apply the plan, and say what happened to each part of it.
@@ -1739,9 +1741,14 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
         let mut view = crate::cmo::View {
             site: "https://contoso.example".into(),
             days,
+            title: "Contoso Labs (demo)".into(),
+            position: 0,
+            sites: 1,
             answer: crate::cmo::demo(),
             agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
             demo: true,
+            property: String::new(),
+            notice: None,
         };
         crate::cmo::show(&mut view)?;
         return Ok(());
@@ -1766,6 +1773,25 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     let tier = crate::license::sync(cfg).await;
     let cfg = &Config::load().unwrap_or_default();
     crate::license::gate(tier, "craft audit").map_err(|reason| anyhow::anyhow!(reason))?;
+
+    if opts.credits {
+        let credits = crate::cmo::balance(&Ga::new()?).await?;
+        if matches!(opts.format, Format::Json) {
+            println!("{}", serde_json::to_value(&credits)?);
+        } else {
+            println!(
+                "\n  {} {} of {} CMO audit credits left this month {}\n",
+                paint(glyph::PICKAXE, ore::gold()),
+                bold(&format!("{:.0}", credits.remaining.floor())),
+                credits.allowance,
+                dim(&format!(
+                    "({:.0} spent · an audit takes about 4 · they renew on the 1st)",
+                    credits.spent.ceil()
+                )),
+            );
+        }
+        return Ok(());
+    }
 
     let id = cfg.resolve_property(property)?;
     let title = cfg
@@ -1817,51 +1843,157 @@ async fn cmo_audit(
     to_a_screen: bool,
 ) -> Result<Option<Result<()>>> {
     let interactive = to_a_screen && crate::cmo::interactive();
+    if to_a_screen {
+        println!(
+            "\n  {} reading {} and asking Claude for a CMO audit — about a minute",
+            paint(crate::theme::glyph::PICKAXE, ore::iron()),
+            bold(audit.title()),
+        );
+    }
+    let facts = crate::cmo::gather(ga, audit).await?;
+    let answer = match crate::cmo::ask(ga, facts.clone()).await {
+        Ok(answer) => answer,
+        Err(e) => {
+            if to_a_screen {
+                println!("  {}", paint(&format!("{e}"), ore::gold()));
+                println!(
+                    "  {}\n",
+                    dim("showing the measurement checks instead — `--no-ai` skips the CMO audit")
+                );
+            } else {
+                eprintln!("CMO audit unavailable: {e}");
+            }
+            return Ok(None);
+        }
+    };
+
+    if !interactive {
+        let mut out = as_json(audit, &[]);
+        out["cmo"] = serde_json::to_value(&answer)?;
+        println!("{out}");
+        return Ok(Some(finish(audit, &[])));
+    }
+
+    cmo_screen(ga, cfg, audit, facts, answer).await.map(Some)
+}
+
+/// One saved property's CMO audit, kept so Tab back to it spends nothing.
+struct Seen {
+    title: String,
+    site: String,
+    answer: crate::cmo::Answer,
+}
+
+/// The CMO audit on screen, with Tab walking the saved properties. Each one
+/// is audited the first time it is shown and kept for the rest of the run;
+/// `r` audits the one on screen again.
+async fn cmo_screen(
+    ga: &Ga,
+    cfg: &Config,
+    first: &Audit,
+    facts: Value,
+    answer: crate::cmo::Answer,
+) -> Result<Result<()>> {
+    let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
+    if !rotation.iter().any(|id| id == first.property()) {
+        rotation = vec![first.property().to_string()];
+    }
+    let mut index = rotation
+        .iter()
+        .position(|id| id == first.property())
+        .unwrap_or(0);
+    let days = first.days();
+    let site_of = |facts: &Value, title: &str| {
+        facts["site"]
+            .as_str()
+            .map(String::from)
+            .unwrap_or_else(|| title.to_string())
+    };
+
+    let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
+    seen.insert(
+        first.property().to_string(),
+        Seen {
+            title: first.title().to_string(),
+            site: site_of(&facts, first.title()),
+            answer,
+        },
+    );
+    let mut notice = None;
+    let mut agent = cfg.agent.clone().unwrap_or_else(|| "claude".into());
+
     loop {
-        if to_a_screen {
+        let id = rotation[index].clone();
+        if !seen.contains_key(&id) {
+            let title = cfg
+                .find(&id)
+                .map(|p| p.display())
+                .unwrap_or_else(|| format!("property {id}"));
             println!(
                 "\n  {} reading {} and asking Claude for a CMO audit — about a minute",
-                paint(crate::theme::glyph::PICKAXE, ore::iron()),
-                bold(audit.title()),
+                paint(glyph::PICKAXE, ore::iron()),
+                bold(&title),
             );
-        }
-        let facts = crate::cmo::gather(ga, audit).await?;
-        let answer = match crate::cmo::ask(ga, facts.clone()).await {
-            Ok(answer) => answer,
-            Err(e) => {
-                if to_a_screen {
-                    println!("  {}", paint(&format!("{e}"), ore::gold()));
-                    println!(
-                        "  {}\n",
-                        dim("showing the measurement checks instead — `--no-ai` skips the CMO audit")
-                    );
-                } else {
-                    eprintln!("CMO audit unavailable: {e}");
-                }
-                return Ok(None);
+            let fetched = async {
+                let audit = examine(ga, &id, &title, days).await?;
+                let facts = crate::cmo::gather(ga, &audit).await?;
+                let answer = crate::cmo::ask(ga, facts.clone()).await?;
+                anyhow::Ok((facts, answer))
             }
-        };
-
-        if !interactive {
-            let mut out = as_json(audit, &[]);
-            out["cmo"] = serde_json::to_value(&answer)?;
-            println!("{out}");
-            return Ok(Some(finish(audit, &[])));
+            .await;
+            match fetched {
+                Ok((facts, answer)) => {
+                    let site = site_of(&facts, &title);
+                    seen.insert(
+                        id.clone(),
+                        Seen {
+                            title,
+                            site,
+                            answer,
+                        },
+                    );
+                }
+                Err(e) => {
+                    // Back to the property that was on screen, saying why.
+                    notice = Some(format!("{title}: {e}"));
+                    index = rotation
+                        .iter()
+                        .position(|id| seen.contains_key(id))
+                        .unwrap_or(0);
+                    continue;
+                }
+            }
         }
 
+        // A property with its own palette shows in it, as on the dashboard.
+        if let Some(name) = Config::load()
+            .ok()
+            .and_then(|c| c.theme_for(&id).map(String::from))
+        {
+            crate::theme::select(&name);
+        }
+        let shown = seen.get(&id).expect("audited above");
         let mut view = crate::cmo::View {
-            site: facts["site"]
-                .as_str()
-                .map(String::from)
-                .unwrap_or_else(|| audit.title().to_string()),
-            days: audit.days(),
-            answer,
-            agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
+            site: shown.site.clone(),
+            title: shown.title.clone(),
+            position: index,
+            sites: rotation.len(),
+            days,
+            answer: shown.answer.clone(),
+            agent: agent.clone(),
             demo: false,
+            property: id.clone(),
+            notice: notice.take(),
         };
-        match crate::cmo::show(&mut view)? {
-            crate::cmo::Exit::Quit => return Ok(Some(Ok(()))),
-            crate::cmo::Exit::Rerun => continue,
+        let exit = crate::cmo::show(&mut view)?;
+        agent = view.agent;
+        match exit {
+            crate::cmo::Exit::Quit => return Ok(Ok(())),
+            crate::cmo::Exit::Rerun => {
+                seen.remove(&id);
+            }
+            crate::cmo::Exit::Next => index = (index + 1) % rotation.len(),
+            crate::cmo::Exit::Prev => index = (index + rotation.len() - 1) % rotation.len(),
         }
     }
 }

@@ -3555,7 +3555,7 @@ fn wrapped(text: &str, width: usize) -> Vec<String> {
 /// A panel, captioned with the key that shows and hides it, set in a block —
 /// the shortcut sits on the thing it acts on rather than only in the help
 /// overlay.
-fn framed(title: &str, key: &str, color: Color) -> Block<'static> {
+pub(crate) fn framed(title: &str, key: &str, color: Color) -> Block<'static> {
     Block::default()
         .borders(Borders::ALL)
         // One step up from the dashboard ground, so panels read as raised.
