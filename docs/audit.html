@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GA4 audit in one command — anacraft</title>
-<meta name="description" content="craft audit runs sixteen checks on how a Google Analytics 4 property is measuring: key events never marked or never firing, outcomes arriving unmarked, measurement switched on and recording nothing, purchases without revenue, page views counted twice. Graded findings in the terminal, and --fix applies the ones GA4 can repair itself.">
+<title>CMO audit and GA4 audit in one command — anacraft</title>
+<meta name="description" content="craft audit scores your site out of 100 with Claude as your CMO — measurement, crawlability, page clarity, AI visibility and growth — and ranks the fixes, each copyable as a prompt for your AI agent. Underneath, sixteen checks on how the GA4 property is measuring, and --fix applies the ones GA4 can repair itself.">
 <link rel="canonical" href="https://anacraft.dev/audit.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/audit.html">
 <meta property="og:title" content="GA4 audit in one command — anacraft">
-<meta property="og:description" content="craft audit runs sixteen checks on how a Google Analytics 4 property is measuring: key events never marked or never firing, outcomes arriving unmarked, measurement switched on and recording nothing, purchases without revenue, page views counted twice. Graded findings in the terminal, and --fix applies the ones GA4 can repair itself.">
+<meta property="og:description" content="craft audit scores your site out of 100 with Claude as your CMO — measurement, crawlability, page clarity, AI visibility and growth — and ranks the fixes, each copyable as a prompt for your AI agent. Underneath, sixteen checks on how the GA4 property is measuring, and --fix applies the ones GA4 can repair itself.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -27,6 +27,14 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is the CMO audit?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A site score out of 100 from Claude, acting as a chief marketing officer who has read your Google Analytics and your public pages: five pillars of twenty points — measurement, crawlability, page clarity, AI visibility and growth — and a ranked list of fixes, each one copyable as a prompt for the AI agent that builds your site. It is part of the $2.99 Anacrafter plan, with 150 credits a month and about four credits an audit."
+          }
+        },
         {
           "@type": "Question",
           "name": "What does a GA4 audit check?",
@@ -367,17 +375,53 @@
 
 <div class="eyebrow">Guide</div>
 <h1>GA4 audit</h1>
-<div class="stamp">craft audit · part of the <a href="/pricing.html">Anacrafter</a> plan · <code>--demo</code> needs no account</div>
+<div class="stamp">craft audit · part of the <a href="/pricing.html">Anacrafter</a> plan · 150 CMO audit credits a month · <code>--demo</code> needs no account</div>
 
 <div class="tldr">
   <div class="h">What it does</div>
   <p>Every other command answers <i>what happened</i>. <code>craft audit</code> answers the question
   before it: <b>is this property measuring the site at all, and is what it measured worth reading</b>.</p>
-  <p>Sixteen checks over four weeks. Each finding is graded and carries what it means and what fixes
-  it. One command, no console, nothing to configure.</p>
+  <p>Then it hands what it found to <b>Claude, as your CMO</b>: a site score out of 100 across five
+  pillars, and the fixes ranked by what they are worth — each one a prompt you can paste into Claude,
+  Lovable, Base44 or whatever agent builds your site.</p>
+  <p>Sixteen checks over four weeks underneath it. One command, no console, nothing to configure.</p>
 </div>
 
-<h2><span class="n">01</span>What an audit is actually looking for</h2>
+<h2><span class="n">01</span>Your CMO, in the terminal</h2>
+<p>On a screen, <code>craft audit</code> opens a score, not a list. Claude reads the property's last
+four weeks — channels, sources, landing pages, devices, the hostnames traffic actually arrives at — and
+what a crawler sees on the site: robots.txt, the sitemap, llms.txt, the home page and the top landing
+pages. Out of that comes one number and five pillars of twenty points each:</p>
+<table class="tbl">
+  <tr><th>Pillar</th><th>Asks</th></tr>
+  <tr><td>Measurement</td><td>Can the numbers be trusted? Scored from the sixteen checks below, not by the model, so the same property scores the same way twice</td></tr>
+  <tr><td>Crawlability</td><td>Can a search engine reach the pages — robots.txt, the sitemap, pages that answer, redirects that land</td></tr>
+  <tr><td>Page clarity</td><td>Does each landing page say what it is — one H1, a title and description written for the search result, a canonical, a language</td></tr>
+  <tr><td>AI visibility</td><td>Can ChatGPT, Claude or Perplexity cite the site — llms.txt, structured data, an FAQ worth quoting</td></tr>
+  <tr><td>Growth</td><td>Where the traffic comes from and which of it engages, and where the next sessions should come from</td></tr>
+</table>
+<p>Under the score, the fixes, ranked by impact and effort, each with why it matters for <i>this</i> site
+and the steps to do it. <code>c</code> copies the selected fix as a prompt for your AI agent and
+<code>a</code> copies all of them; <code>g</code> switches the agent the prompt is written for —
+Claude, Lovable, Base44, Cursor, Replit, v0, Bolt, or any other. <code>Tab</code> moves to your next
+saved site, <code>r</code> runs the audit again, <code>t</code> changes the palette.</p>
+<pre class="code"><span class="d"># the CMO audit, on a screen</span>
+<span class="k">$</span> craft audit
+
+<span class="d"># this month's credits, spending none</span>
+<span class="k">$</span> craft audit --credits
+
+<span class="d"># only the sixteen checks — no Claude, no credits</span>
+<span class="k">$</span> craft audit --no-ai
+
+<span class="d"># the CMO audit for a script, as json</span>
+<span class="k">$</span> craft audit --ai --format json</pre>
+<p>It runs on <b>credits</b>: the Anacrafter plan includes 150 a month, renewed on the 1st, and an
+audit typically takes about four — so dozens of audits a month, across every site you save. Going back
+to a site you already audited in the same run costs nothing. What is sent to Claude, and what is not
+kept, is in the <a href="/privacy.html#cmo">privacy policy</a>.</p>
+
+<h2><span class="n">02</span>What an audit is actually looking for</h2>
 <p>A Google Analytics 4 property can collect flawlessly for a year and still answer no question anybody
 has. Traffic arrives, the charts move, every number in them is real — and nothing in the property was
 ever marked as the point, so no report can say whether any of that traffic was worth having.</p>
@@ -390,7 +434,7 @@ reporting API says how often <code>purchase</code> fired. The admin API says whe
 declared <code>purchase</code> a key event. Only the pair of answers is worth anything, and a site can
 pass one and fail the other for a year without noticing.</p>
 
-<h2><span class="n">02</span>The sixteen checks</h2>
+<h2><span class="n">03</span>The sixteen checks</h2>
 <p>Five of them mean a number somewhere is <b>wrong</b>, not merely unflattering:</p>
 <table class="tbl">
   <tr><th>Check</th><th>Finds</th></tr>
@@ -422,9 +466,12 @@ pass one and fail the other for a year without noticing.</p>
   <tr><td>measurement_off</td><td><b>Measurement the stream could collect and does not.</b> Scrolls, outbound clicks, downloads — no code to write and nothing to deploy. A note rather than a warning: site search and form interactions record what a visitor typed, which is a privacy decision, not an oversight</td></tr>
 </table>
 
-<h2><span class="n">03</span>Run it</h2>
-<pre class="code"><span class="d"># sixteen checks over the last 28 days</span>
+<h2><span class="n">04</span>Run it</h2>
+<pre class="code"><span class="d"># the CMO audit over the last 28 days</span>
 <span class="k">$</span> craft audit
+
+<span class="d"># only the sixteen checks, as a report</span>
+<span class="k">$</span> craft audit --no-ai
 
 <span class="d"># a longer window</span>
 <span class="k">$</span> craft audit --days 90
@@ -435,7 +482,7 @@ pass one and fail the other for a year without noticing.</p>
 not have happened, and one that did not fire in a month is broken. Four weeks also covers every weekday
 the same number of times, so a site that is quiet at weekends does not read as a site that stopped.</p>
 
-<h2><span class="n">04</span>Three grades</h2>
+<h2><span class="n">05</span>Three grades</h2>
 <table class="tbl">
   <tr><th>Grade</th><th>Means</th></tr>
   <tr><td>critical</td><td>A number somewhere is wrong, not just unflattering. Reading the reports before fixing this produces confident conclusions about nothing</td></tr>
@@ -445,7 +492,7 @@ the same number of times, so a site that is quiet at weekends does not read as a
 <p>Each finding carries the symptom, the evidence behind it, and a sentence on what it means and what
 fixes it — so the report is readable by whoever runs it rather than by whoever wrote it.</p>
 
-<h2><span class="n">05</span>What it will not do</h2>
+<h2><span class="n">06</span>What it will not do</h2>
 <p>It reports the <b>symptom</b> and names the usual cause, never the other way round. “Page views look
 counted twice” is a finding; “you have two page_view tags” is the sentence under it. A report that
 states guesses as findings gets believed once and then ignored.</p>
@@ -457,7 +504,7 @@ rate and no meaningful direct share, so those checks report as <i>not run</i> ra
 noise. The line under every report says how many of the sixteen actually ran, because “no findings”
 means nothing without the number of ways it looked.</p>
 
-<h2><span class="n">06</span>Scripting it</h2>
+<h2><span class="n">07</span>Scripting it</h2>
 <table class="tbl">
   <tr><th>Exit</th><th>Means</th></tr>
   <tr><td>0</td><td>Checked, nothing found</td></tr>
@@ -473,7 +520,7 @@ its evidence and its explanation — plus how many checks ran out of how many ex
 clean audit still prints: it is something somebody asked for, and “sixteen checks, nothing found” is the
 answer they asked for.</p>
 
-<h2><span class="n">07</span>Ask an assistant to run it</h2>
+<h2><span class="n">08</span>Ask an assistant to run it</h2>
 <p>The same sixteen checks are an MCP tool. With
 <a href="/mcp.html">the Google Analytics MCP server</a> wired up, <code>audit_site</code> hands the
 graded findings to Claude — which is the difference between an assistant that reports a number and one
@@ -481,16 +528,20 @@ that can tell you the number is not to be trusted.</p>
 <pre class="code"><span class="d">"Why are our conversions zero this month?"</span>
 <span class="d">→ audit_site → nothing on this property is marked as a key event</span></pre>
 
-<h2><span class="n">08</span>Look at it first</h2>
-<p><code>craft audit --demo</code> runs on synthetic data: no Google account, no subscription, and one
-finding of every grade, so the whole shape of a report is visible before anything is connected.</p>
+<h2><span class="n">09</span>Look at it first</h2>
+<p><code>craft audit --demo</code> runs on synthetic data: no Google account, no subscription, no
+credits. In a terminal it opens the CMO audit screen with a sample score and fixes; piped, it prints
+one finding of every grade, so the whole shape of a report is visible before anything is connected.</p>
 <pre class="code"><span class="k">$</span> craft audit --demo</pre>
 <p>The audit itself is part of the <a href="/pricing.html">Anacrafter</a> ($2.99) plan,
-alongside <code>craft configure</code> — one subscription for a site somebody is responsible for.
+alongside <code>craft configure</code>, with 150 CMO audit credits a month — one subscription for a
+site somebody is responsible for.
 The dashboard, the one-shot reports and <code>craft watch</code> with its
 <a href="/alerts.html">Slack alerts</a> stay free.</p>
 
-<h2><span class="n">09</span>Questions</h2>
+<h2><span class="n">10</span>Questions</h2>
+<h3>What is the CMO audit?</h3>
+<p>A site score out of 100 from Claude, acting as a chief marketing officer who has read your Google Analytics and your public pages: five pillars of twenty points — measurement, crawlability, page clarity, AI visibility and growth — and a ranked list of fixes, each one copyable as a prompt for the AI agent that builds your site. It is part of the $2.99 Anacrafter plan, with 150 credits a month and about four credits an audit.</p>
 <h3>What does a GA4 audit check?</h3>
 <p>Whether the property is collecting at all, whether anything in it is marked as a key event, whether those key events ever fire, whether outcomes are arriving unmarked, whether the stream is measuring what it was told to and recording what it measures, whether purchases carry their revenue, whether page views are being counted twice, whether the site or a payment page is credited with its own conversions, whether an event stopped firing, whether the tag is firing on a development machine, whether one event is arriving under two names, and how much traffic cannot be attributed to any source. craft audit runs sixteen such checks over four weeks and grades each finding.</p>
 <h3>Why does my GA4 show zero conversions?</h3>

@@ -2298,15 +2298,17 @@
 <section id="audit" class="band">
   <div class="wrap">
     <div class="sec-label">Audit</div>
-    <h2>Before you trust a number.</h2>
+    <h2>Your CMO, in one command.</h2>
     <p class="sec-sub">
-      <code style="font-family:var(--mono);color:var(--fg)">craft audit</code> checks whether your property is measuring the site
-      correctly: sixteen checks over four weeks, each finding graded with what fixes it.
+      <code style="font-family:var(--mono);color:var(--fg)">craft audit</code> has Claude read your analytics and your
+      public pages and score the site out of 100 — measurement, crawlability, page clarity, AI visibility and
+      growth — then rank the fixes, each one a prompt to paste into Claude, Lovable, Base44 or any agent.
+      Underneath, sixteen checks on whether the property is measuring at all, and
       <code style="font-family:var(--mono)">--fix</code> applies the ones Google Analytics can repair itself.
     </p>
     <div class="two">
       <div>
-        <pre class="code"><span class="d"># sixteen checks over the last 28 days</span>
+        <pre class="code"><span class="d"># a score out of 100, and what to fix first</span>
 <span class="c">$</span> <span class="w">craft audit</span>
 
 <span class="d"># ...and apply the ones GA4 can fix itself</span>
