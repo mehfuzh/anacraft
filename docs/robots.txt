@@ -4,5 +4,7 @@ Allow: /
 
 # `_of.html` is an unlinked capture scratch page — not a page of the site.
 Disallow: /_of.html
+# The dashboard captures in the other palettes, fetched by the home page.
+Disallow: /captures.html
 
 Sitemap: https://anacraft.dev/sitemap.xml

@@ -23,6 +23,37 @@ captures = sys.stdin.read().strip()
 if not captures:
     sys.exit("nothing on stdin — did `craft capture` fail?")
 
+# The home page carries only the default palette's captures. The other six are
+# the same dashboard in other colours, so a crawler reading them all counted
+# 12,000 words of terminal on the page. They live in captures.html, which the
+# page fetches the first time somebody picks another palette.
+DEFAULT = "osaka-jade"
+if NAME == "capture":
+    import re
+
+    pre = re.compile(r'<pre class="dash" data-theme="([^"]+)"[^>]*>.*?</pre>', re.S)
+    rest = []
+
+    def keep(m):
+        if m.group(1) == DEFAULT:
+            return m.group(0)
+        rest.append(m.group(0))
+        return ""
+
+    def plate(m):
+        rest.append(f'<div class="{m.group(1)}">')
+        inner = pre.sub(keep, m.group(2))
+        rest.append("</div>")
+        return f'<div class="{m.group(1)}">{inner}</div>'
+
+    captures = re.sub(r'<div class="(plate [a-z]+)">(.*?)</div>', plate, captures, flags=re.S)
+    if len(rest) < 4:
+        sys.exit("expected a wide and a narrow plate in the capture")
+    (root / "docs" / "captures.html").write_text(
+        "<!-- The dashboard captures in every palette but the default; "
+        "index.html fetches this. Written by `make capture`. -->\n" + "\n".join(rest) + "\n"
+    )
+
 text = page.read_text()
 if START not in text or END not in text:
     sys.exit(f"{page} has no {START} / {END} markers")
