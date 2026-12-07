@@ -1837,20 +1837,28 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
 
     let ga = Ga::new()?;
 
-    // A CMO audit kept from before opens as it was, spending nothing; `r`
-    // on the screen is what refreshes it.
-    if use_ai
-        && to_a_screen
-        && crate::cmo::interactive()
-        && crate::cmo::saved(&id).is_some_and(|kept| kept.days == days)
-    {
-        return cmo_screen(&ga, cfg, &id, days).await;
+    // On a screen the CMO audit runs inside it: a kept audit opens as it
+    // was, anything else is audited with its steps ticked off. Only when the
+    // first audit cannot be had does the measurement report stand in.
+    let mut use_ai = use_ai;
+    if use_ai && to_a_screen && crate::cmo::interactive() {
+        match cmo_screen(&ga, cfg, &id, days).await? {
+            None => return Ok(()),
+            Some(why) => {
+                println!("\n  {}", paint(&why, ore::gold()));
+                println!(
+                    "  {}\n",
+                    dim("showing the measurement checks instead — `--no-ai` skips the CMO audit")
+                );
+                use_ai = false;
+            }
+        }
     }
 
     let audit = examine(&ga, &id, &title, days).await?;
 
     if use_ai {
-        if let Some(done) = cmo_audit(&ga, cfg, &audit, to_a_screen).await? {
+        if let Some(done) = cmo_audit(&ga, &audit).await? {
             return done;
         }
     }
@@ -1922,60 +1930,22 @@ fn consent(cfg: &Config) -> Result<bool> {
     Ok(yes)
 }
 
-/// Gather, ask Claude, and show the answer. `Some` when the run is finished
-/// here; `None` when the CMO audit could not run and the measurement report
-/// should be printed instead, with the reason already said.
-async fn cmo_audit(
-    ga: &Ga,
-    cfg: &Config,
-    audit: &Audit,
-    to_a_screen: bool,
-) -> Result<Option<Result<()>>> {
-    let interactive = to_a_screen && crate::cmo::interactive();
-    if to_a_screen {
-        println!(
-            "\n  {} reading {} and asking Claude for a CMO audit — about a minute",
-            paint(crate::theme::glyph::PICKAXE, ore::iron()),
-            bold(audit.title()),
-        );
-    }
-    let facts = crate::cmo::gather(ga, audit).await?;
-    let answer = match crate::cmo::ask(ga, facts.clone()).await {
+/// The CMO audit for a script: gather, ask Claude, and print the answer
+/// inside the measurement report's json. `None` when Claude could not be
+/// asked, with the reason on stderr, and the plain report goes out instead.
+async fn cmo_audit(ga: &Ga, audit: &Audit) -> Result<Option<Result<()>>> {
+    let facts = crate::cmo::gather(ga, audit, &crate::cmo::Progress::default()).await?;
+    let answer = match crate::cmo::ask(ga, facts).await {
         Ok(answer) => answer,
         Err(e) => {
-            if to_a_screen {
-                println!("  {}", paint(&format!("{e}"), ore::gold()));
-                println!(
-                    "  {}\n",
-                    dim("showing the measurement checks instead — `--no-ai` skips the CMO audit")
-                );
-            } else {
-                eprintln!("CMO audit unavailable: {e}");
-            }
+            eprintln!("CMO audit unavailable: {e}");
             return Ok(None);
         }
     };
-
-    if !interactive {
-        let mut out = as_json(audit, &[]);
-        out["cmo"] = serde_json::to_value(&answer)?;
-        println!("{out}");
-        return Ok(Some(finish(audit, &[])));
-    }
-
-    crate::cmo::keep(
-        audit.property(),
-        &crate::cmo::Saved {
-            at: crate::cmo::now(),
-            title: audit.title().to_string(),
-            site: site_of(&facts, audit.title()),
-            days: audit.days(),
-            answer,
-        },
-    );
-    cmo_screen(ga, cfg, audit.property(), audit.days())
-        .await
-        .map(|()| Some(Ok(())))
+    let mut out = as_json(audit, &[]);
+    out["cmo"] = serde_json::to_value(&answer)?;
+    println!("{out}");
+    Ok(Some(finish(audit, &[])))
 }
 
 /// The site a CMO audit was about: the address it crawled, else the
@@ -1990,7 +1960,7 @@ fn site_of(facts: &Value, title: &str) -> String {
 /// The CMO audit on screen, with `s` choosing among the saved properties.
 /// A site with a kept audit opens as it was; one without is audited in a box
 /// over the screen being left; `r` audits the one on screen again.
-async fn cmo_screen(ga: &Ga, cfg: &Config, start: &str, days: u32) -> Result<()> {
+async fn cmo_screen(ga: &Ga, cfg: &Config, start: &str, days: u32) -> Result<Option<String>> {
     let mut terminal = ratatui::init();
     let result = cmo_sites(&mut terminal, ga, cfg, start, days).await;
     ratatui::restore();
@@ -2003,7 +1973,7 @@ async fn cmo_sites(
     cfg: &Config,
     start: &str,
     days: u32,
-) -> Result<()> {
+) -> Result<Option<String>> {
     let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
     if !rotation.iter().any(|id| id == start) {
         rotation.insert(0, start.to_string());
@@ -2029,25 +1999,26 @@ async fn cmo_sites(
         if refresh || kept(&id).is_none() {
             refresh = false;
             let title = name_of(&id);
+            let progress = crate::cmo::Progress::default();
             let fetch = async {
                 let audit = examine(ga, &id, &title, days).await?;
-                let facts = crate::cmo::gather(ga, &audit).await?;
+                progress.next();
+                let facts = crate::cmo::gather(ga, &audit, &progress).await?;
                 let answer = crate::cmo::ask(ga, facts.clone()).await?;
+                progress.next();
                 anyhow::Ok((facts, answer))
             };
             tokio::pin!(fetch);
             let started = std::time::Instant::now();
             let fetched = loop {
-                let Some((_, behind)) = &last else {
-                    break Some(fetch.as_mut().await);
-                };
+                let behind = last.as_ref().map(|(_, view)| view);
                 tokio::select! {
                     done = &mut fetch => break Some(done),
                     // Drawing and the key check share the wait, so the
                     // spinner turns and Esc is felt within a tenth of a second.
                     left = async {
                         tokio::time::sleep(Duration::from_millis(1)).await;
-                        crate::cmo::loading(terminal, behind, &title, started, Duration::from_millis(100))
+                        crate::cmo::loading(terminal, behind, &title, &progress, started, Duration::from_millis(100))
                     } => {
                         if left? {
                             break None;
@@ -2074,12 +2045,9 @@ async fn cmo_sites(
                     }
                     match &last {
                         Some((at, _)) if kept(&rotation[*at]).is_some() => index = *at,
-                        _ => {
-                            if let Some(message) = notice {
-                                anyhow::bail!(message);
-                            }
-                            return Ok(());
-                        }
+                        // Nothing on screen to go back to: Esc ends the run,
+                        // and a failure hands back to the measurement report.
+                        _ => return Ok(notice),
                     }
                     continue;
                 }
@@ -2118,7 +2086,7 @@ async fn cmo_sites(
         agent = view.agent.clone();
         last = Some((index, view));
         match exit {
-            crate::cmo::Exit::Quit => return Ok(()),
+            crate::cmo::Exit::Quit => return Ok(None),
             crate::cmo::Exit::Rerun => refresh = true,
             crate::cmo::Exit::Pick(i) => index = i.min(rotation.len() - 1),
         }

@@ -187,11 +187,86 @@ pub fn fix_prompt(agent: &str, site: &str, fixes: &[&Fix]) -> String {
     out
 }
 
+// ---------------------------------------------------------------- progress ---
+
+/// The steps an audit goes through, in order, as the loading box lists them.
+pub const STEPS: [&str; 4] = [
+    "Sixteen measurement checks",
+    "Traffic: channels, sources, pages, devices",
+    "Crawling the site: robots.txt, sitemap, llms.txt, top pages",
+    "Claude scores the site and ranks the fixes",
+];
+
+/// Where an audit has got to, shared between the work and the screen.
+#[derive(Clone)]
+pub struct Progress(std::sync::Arc<std::sync::Mutex<Steps>>);
+
+struct Steps {
+    /// The step under way; `STEPS.len()` once all are done.
+    at: usize,
+    since: std::time::Instant,
+    /// How long each finished step took, in seconds.
+    took: Vec<f64>,
+    /// What the crawl is reading, once the site is known.
+    host: Option<String>,
+}
+
+impl Default for Progress {
+    fn default() -> Self {
+        Progress(std::sync::Arc::new(std::sync::Mutex::new(Steps {
+            at: 0,
+            since: std::time::Instant::now(),
+            took: Vec::new(),
+            host: None,
+        })))
+    }
+}
+
+impl Progress {
+    /// The step under way is finished; the next one starts.
+    pub fn next(&self) {
+        if let Ok(mut steps) = self.0.lock() {
+            let took = steps.since.elapsed().as_secs_f64();
+            steps.took.push(took);
+            steps.at += 1;
+            steps.since = std::time::Instant::now();
+        }
+    }
+
+    fn host(&self, host: &str) {
+        if let Ok(mut steps) = self.0.lock() {
+            steps.host = Some(host.to_string());
+        }
+    }
+
+    /// Each step as the box shows it: its label, and how long it took once
+    /// done, or `None` while under way or still to come.
+    fn lines(&self) -> (usize, Vec<(String, Option<f64>)>) {
+        let Ok(steps) = self.0.lock() else {
+            return (0, Vec::new());
+        };
+        let lines = STEPS
+            .iter()
+            .enumerate()
+            .map(|(i, label)| {
+                let label = match (i, &steps.host) {
+                    (2, Some(host)) => {
+                        format!("Crawling {host}: robots.txt, sitemap, llms.txt, top pages")
+                    }
+                    _ => label.to_string(),
+                };
+                (label, steps.took.get(i).copied())
+            })
+            .collect();
+        (steps.at, lines)
+    }
+}
+
 // ------------------------------------------------------------------- facts ---
 
 /// Everything Claude is told: the site's address, what its pages say, what
 /// its Analytics shows, and what the measurement checks found.
-pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
+pub async fn gather(ga: &Ga, audit: &Audit, progress: &Progress) -> Result<Value> {
     let property = audit.property();
     let days = audit.days();
 
@@ -304,6 +379,11 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
         Err(_) => Value::Null,
     };
 
+    progress.next();
+    if let Some(host) = site.as_deref().and_then(host_of) {
+        progress.host(&host);
+    }
+
     // The pages people actually land on, read the way a crawler reads them.
     let mut paths = vec!["/".to_string()];
     if let Ok(report) = &landing {
@@ -318,6 +398,7 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
         Some(url) => crawl(url, &paths).await,
         None => json!({ "note": "no web data stream, so no site to read" }),
     };
+    progress.next();
 
     Ok(json!({
         "site": site,
@@ -1162,20 +1243,22 @@ pub fn choose_site(sites: &[Site], start: usize) -> Result<Option<usize>> {
     Ok(chosen)
 }
 
-/// One frame of "auditing the next site": the audit being left stays behind a
-/// box saying what is happening and for how long. Waits up to `wait` for a key
-/// and says whether it was Esc or q — leave this site alone, stay where I was.
+/// One frame of an audit under way: its steps, ticked off as they finish,
+/// over the audit being left — or over the bare ground when there is none
+/// yet. Waits up to `wait` for a key and says whether it was Esc or q: leave
+/// this site alone.
 pub fn loading(
     terminal: &mut ratatui::DefaultTerminal,
-    behind: &View,
+    behind: Option<&View>,
     title: &str,
+    progress: &Progress,
     started: std::time::Instant,
     wait: Duration,
 ) -> Result<bool> {
     use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 
     let elapsed = started.elapsed().as_secs_f64();
-    terminal.draw(|frame| draw_loading(frame, behind, title, elapsed))?;
+    terminal.draw(|frame| draw_loading(frame, behind, title, progress, elapsed))?;
 
     if !event::poll(wait)? {
         return Ok(false);
@@ -1187,61 +1270,116 @@ pub fn loading(
     ))
 }
 
-fn draw_loading(frame: &mut Frame, behind: &View, title: &str, elapsed: f64) {
-    {
-        let mut list = ListState::default().with_selected(Some(0));
-        draw(frame, behind, &mut list, None);
+fn draw_loading(
+    frame: &mut Frame,
+    behind: Option<&View>,
+    title: &str,
+    progress: &Progress,
+    elapsed: f64,
+) {
+    match behind {
+        Some(view) => {
+            let mut list = ListState::default().with_selected(Some(0));
+            draw(frame, view, &mut list, None);
+        }
+        None => frame.render_widget(
+            Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
+            frame.area(),
+        ),
+    }
 
-        let area = frame.area();
-        let width = 72.min(area.width);
-        let height = 8.min(area.height);
-        let rect = Rect {
-            x: area.x + (area.width - width) / 2,
-            y: area.y + (area.height - height) / 2,
-            width,
-            height,
-        };
-        frame.render_widget(ratatui::widgets::Clear, rect);
-        let spin = glyph::SPINNER[((elapsed * 12.0) as usize) % glyph::SPINNER.len()];
-        let lines = vec![
-            Line::from(vec![
-                Span::styled(format!("{spin} "), Style::default().fg(theme::bright())),
-                Span::styled(
-                    title.to_uppercase(),
+    let (at, steps) = progress.lines();
+    let area = frame.area();
+    let width = 76.min(area.width);
+    let height = (steps.len() as u16 + 6).min(area.height);
+    let rect = Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    frame.render_widget(ratatui::widgets::Clear, rect);
+
+    let spin = glyph::SPINNER[((elapsed * 12.0) as usize) % glyph::SPINNER.len()];
+    let mut lines: Vec<Line> = steps
+        .into_iter()
+        .enumerate()
+        .map(|(i, (label, took))| {
+            let (mark, mark_style, text_style) = if i < at {
+                (
+                    "✓".to_string(),
+                    Style::default()
+                        .fg(ore::emerald())
+                        .add_modifier(Modifier::BOLD),
+                    Style::default().fg(theme::fg()),
+                )
+            } else if i == at {
+                (
+                    spin.to_string(),
+                    Style::default()
+                        .fg(theme::bright())
+                        .add_modifier(Modifier::BOLD),
                     Style::default()
                         .fg(ore::diamond())
                         .add_modifier(Modifier::BOLD),
-                ),
-            ]),
-            Line::from(Span::styled(
-                "Claude is reading its analytics and its pages — about a minute",
-                Style::default().fg(theme::fg()),
-            )),
-            Line::from(""),
-            Line::from(vec![
-                Span::styled(
-                    format!("{:.0}s", elapsed.floor()),
-                    Style::default().fg(ore::xp()).add_modifier(Modifier::BOLD),
-                ),
-                Span::styled("  ·  ", Style::default().fg(ore::netherite())),
-                Span::styled(
-                    "[esc]",
-                    Style::default()
-                        .fg(ore::gold())
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled("stay on this site", Style::default().fg(ore::stone())),
-            ]),
-        ];
-        frame.render_widget(
-            Paragraph::new(lines).alignment(Alignment::Center).block(
-                crate::ui::framed("AUDITING THE NEXT SITE", "", theme::accent())
-                    .style(Style::default().bg(theme::bg_lift()))
-                    .padding(ratatui::widgets::Padding::top(1)),
-            ),
-            rect,
-        );
-    }
+                )
+            } else {
+                (
+                    "·".to_string(),
+                    Style::default().fg(ore::netherite()),
+                    Style::default().fg(ore::stone()),
+                )
+            };
+            let mut spans = vec![
+                Span::styled(format!("{mark} "), mark_style),
+                Span::styled(label, text_style),
+            ];
+            if let Some(took) = took {
+                spans.push(Span::styled(
+                    format!("  {took:.1}s"),
+                    Style::default().fg(ore::stone()),
+                ));
+            }
+            Line::from(spans)
+        })
+        .collect();
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled(
+            format!("{:.0}s", elapsed.floor()),
+            Style::default().fg(ore::xp()).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            " · about a minute in all · ",
+            Style::default().fg(ore::stone()),
+        ),
+        Span::styled(
+            "[esc]",
+            Style::default()
+                .fg(ore::gold())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            if behind.is_some() {
+                "stay on this site"
+            } else {
+                "stop"
+            },
+            Style::default().fg(ore::stone()),
+        ),
+    ]));
+    frame.render_widget(
+        Paragraph::new(lines).block(
+            crate::ui::framed(
+                &format!("AUDITING {}", title.to_uppercase()),
+                "",
+                theme::accent(),
+            )
+            .style(Style::default().bg(theme::bg_lift()))
+            .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+        ),
+        rect,
+    );
 }
 
 fn score_color(score: f64, max: f64) -> Color {
@@ -1583,7 +1721,9 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
 }
 
 /// The score as a wall of a hundred bricks, one a point, laid from the bottom
-/// row up and left to right, with the number under it. The bricks are
+/// row up and left to right, with the number under it. Each band of twenty
+/// is its own colour, red at the foot to green at the top, so how high the
+/// wall got says how good the score is before the number does. The bricks are
 /// seven-eighths blocks so a line of mortar shows between the rows, and a
 /// space between each brick does the same across them.
 fn draw_wall(frame: &mut Frame, area: Rect, score: f64, max: f64) {
@@ -1593,13 +1733,24 @@ fn draw_wall(frame: &mut Frame, area: Rect, score: f64, max: f64) {
         0
     };
     let color = score_color(score, max);
+    let band = |row: usize| match row / 2 {
+        0 => ore::redstone(),
+        1 => ore::copper(),
+        2 => ore::gold(),
+        3 => ore::grass(),
+        _ => ore::emerald(),
+    };
     let mut lines: Vec<Line> = (0..10)
         .rev()
         .map(|row| {
             let spans: Vec<Span> = (0..10)
                 .flat_map(|col| {
                     let brick = row * 10 + col;
-                    let fill = if brick < lit { color } else { ore::netherite() };
+                    let fill = if brick < lit {
+                        band(row)
+                    } else {
+                        ore::netherite()
+                    };
                     [
                         Span::styled(glyph::BRICK.to_string(), Style::default().fg(fill)),
                         Span::raw(if col < 9 { " " } else { "" }),
