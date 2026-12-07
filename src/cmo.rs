@@ -1,0 +1,1211 @@
+//! The CMO audit — `craft audit`'s second opinion, from Claude.
+//!
+//! The measurement checks in [`crate::audit`] say whether the numbers can be
+//! trusted. This says what to do about the site: it gathers what the site's
+//! pages say and what its Analytics shows, hands those facts to the `cmo`
+//! function on the subscription service — which holds the Anthropic key, so
+//! nothing here does — and draws the answer as a score, five pillars and a
+//! ranked list of fixes, each one a prompt away from the AI agent the site is
+//! built with.
+//!
+//! Nothing here sends Claude a prompt. The function owns the prompt, the model
+//! and the schema; this sends facts and the caller's Google access token, which
+//! is how the function knows whose credits to spend.
+
+use std::io::IsTerminal;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use ratatui::layout::{Alignment, Constraint, Layout, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::symbols::Marker;
+use ratatui::text::{Line, Span, Text};
+use ratatui::widgets::canvas::{Canvas, Points};
+use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap};
+use ratatui::Frame;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::audit::Audit;
+use crate::ga::{DateRange, Ga, ReportRequest};
+use crate::theme::{self, glyph, ore};
+
+/// What the model is called on screen. The function decides the model; this
+/// only has to name it, and the answer carries the one that actually ran.
+const MODEL_LABEL: &str = "Claude Sonnet 5.5";
+
+/// How many of the site's busiest landing pages are read besides the home page.
+const PAGES: usize = 3;
+
+/// How much of a page's visible text Claude sees — enough to judge whether it
+/// says what it is, not a copy of the site.
+const EXCERPT: usize = 700;
+
+const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+/// The function waits on Claude, which can take a minute on a big site.
+const AUDIT_TIMEOUT: Duration = Duration::from_secs(170);
+
+// ----------------------------------------------------------------- answer ---
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Pillar {
+    pub key: String,
+    pub earned: f64,
+    pub max: f64,
+    pub summary: String,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Fix {
+    pub pillar: String,
+    pub title: String,
+    pub why: String,
+    #[serde(default)]
+    pub steps: Vec<String>,
+    pub impact: String,
+    pub effort: String,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Report {
+    pub score: u32,
+    pub max: u32,
+    pub verdict: String,
+    pub summary: String,
+    pub pillars: Vec<Pillar>,
+    pub fixes: Vec<Fix>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, Default)]
+pub struct Credits {
+    pub allowance: f64,
+    pub spent: f64,
+    pub remaining: f64,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct Answer {
+    pub report: Report,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub cost_credits: f64,
+    #[serde(default)]
+    pub credits: Credits,
+}
+
+#[derive(Deserialize)]
+struct Refusal {
+    error: RefusalBody,
+}
+
+#[derive(Deserialize)]
+struct RefusalBody {
+    message: String,
+}
+
+/// The name a pillar wears on screen.
+pub fn pillar_label(key: &str) -> &'static str {
+    match key {
+        "measurement" => "Measurement",
+        "crawlability" => "Crawlability",
+        "clarity" => "Page clarity",
+        "ai_visibility" => "AI visibility",
+        "growth" => "Growth",
+        _ => "Other",
+    }
+}
+
+// ------------------------------------------------------------------ agents ---
+
+/// Who the fix prompt is written for. Claude leads because anacraft is
+/// Claude-built and `craft mcp` hands Claude the numbers afterwards; the rest
+/// are the builders people actually ship sites from.
+pub const AGENTS: &[(&str, &str)] = &[
+    ("claude", "Claude"),
+    ("lovable", "Lovable"),
+    ("base44", "Base44"),
+    ("cursor", "Cursor"),
+    ("replit", "Replit"),
+    ("v0", "v0"),
+    ("bolt", "Bolt"),
+    ("other", "Any agent"),
+];
+
+fn agent_label(key: &str) -> &'static str {
+    AGENTS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, label)| *label)
+        .unwrap_or("Any agent")
+}
+
+/// The next agent after `key`, for the `g` key.
+fn next_agent(key: &str) -> &'static str {
+    let at = AGENTS.iter().position(|(k, _)| *k == key).unwrap_or(0);
+    AGENTS[(at + 1) % AGENTS.len()].0
+}
+
+/// One line telling the agent where it is and how its tool edits a site.
+fn agent_preface(key: &str) -> &'static str {
+    match key {
+        "claude" => "You are Claude Code, working in this site's repository. Make each change in the source, run the build, and commit each fix on its own.",
+        "lovable" => "You are Lovable, editing this project. Make each change in the app; tags that belong in the page head go in index.html.",
+        "base44" => "You are Base44, editing this app. Apply each change to the app's pages, settings and SEO fields.",
+        "cursor" => "You are working in this site's repository in Cursor. Make each change in the source and keep the diff small.",
+        "replit" => "You are Replit Agent, editing this project. Make each change in the source and redeploy when done.",
+        "v0" => "You are v0, editing this project. Apply each change to the components and the page metadata.",
+        "bolt" => "You are Bolt, editing this project. Apply each change in the source; head tags go in index.html.",
+        _ => "You are the AI agent that builds this site. Make each change in its source.",
+    }
+}
+
+/// The prompt that hands fixes to the site's agent.
+pub fn fix_prompt(agent: &str, site: &str, fixes: &[&Fix]) -> String {
+    let mut out = format!(
+        "{}\n\nanacraft's CMO audit of {site} found the fixes below. Carry them out in order. \
+         After each one, say in a sentence what you changed and where.\n",
+        agent_preface(agent)
+    );
+    for (i, fix) in fixes.iter().enumerate() {
+        out.push_str(&format!(
+            "\n{}. {} ({}, {} impact)\n   Why: {}\n",
+            i + 1,
+            fix.title,
+            pillar_label(&fix.pillar),
+            fix.impact,
+            fix.why
+        ));
+        for step in &fix.steps {
+            out.push_str(&format!("   - {step}\n"));
+        }
+    }
+    if agent == "claude" {
+        out.push_str(
+            "\nIf the anacraft MCP server is connected (`craft mcp`), read the site's numbers \
+             with it before and after, so the change can be measured.\n",
+        );
+    }
+    out
+}
+
+// ------------------------------------------------------------------- facts ---
+
+/// Everything Claude is told: the site's address, what its pages say, what
+/// its Analytics shows, and what the measurement checks found.
+pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
+    let property = audit.property();
+    let days = audit.days();
+
+    let streams = ga.web_streams(property).await.unwrap_or_default();
+    let site = streams
+        .iter()
+        .map(|s| s.default_uri.trim().to_string())
+        .find(|u| u.starts_with("http"));
+
+    let (totals, landing, channels, sources, devices) = tokio::join!(
+        ga.report(
+            property,
+            ReportRequest::new(&[
+                "sessions",
+                "totalUsers",
+                "newUsers",
+                "engagementRate",
+                "averageSessionDuration",
+                "keyEvents",
+                "totalRevenue",
+            ])
+            .range(DateRange::last_days(days))
+        ),
+        ga.report(
+            property,
+            ReportRequest::new(&["sessions", "engagementRate", "keyEvents"])
+                .by(&["landingPage"])
+                .top("sessions", 10)
+                .range(DateRange::last_days(days))
+        ),
+        ga.report(
+            property,
+            ReportRequest::new(&["sessions", "engagementRate", "keyEvents"])
+                .by(&["sessionDefaultChannelGroup"])
+                .top("sessions", 10)
+                .range(DateRange::last_days(days))
+        ),
+        ga.report(
+            property,
+            ReportRequest::new(&["sessions"])
+                .by(&["sessionSource"])
+                .top("sessions", 15)
+                .range(DateRange::last_days(days))
+        ),
+        ga.report(
+            property,
+            ReportRequest::new(&["sessions"])
+                .by(&["deviceCategory"])
+                .top("sessions", 5)
+                .range(DateRange::last_days(days))
+        ),
+    );
+
+    let rows = |report: &Result<crate::ga::Report>, metrics: &[&str]| -> Value {
+        match report {
+            Ok(r) => Value::Array(
+                r.rows
+                    .iter()
+                    .map(|row| {
+                        let mut m = serde_json::Map::new();
+                        m.insert("name".into(), json!(row.dimension(0)));
+                        for (i, name) in metrics.iter().enumerate() {
+                            m.insert((*name).into(), json!(round(row.metric(i))));
+                        }
+                        Value::Object(m)
+                    })
+                    .collect(),
+            ),
+            Err(_) => Value::Null,
+        }
+    };
+
+    let totals = match &totals {
+        Ok(t) => json!({
+            "sessions": t.total(0),
+            "users": t.total(1),
+            "new_users": t.total(2),
+            "engagement_rate": round(t.total(3)),
+            "avg_session_seconds": round(t.total(4)),
+            "key_events": t.total(5),
+            "revenue": round(t.total(6)),
+        }),
+        Err(_) => Value::Null,
+    };
+
+    // The pages people actually land on, read the way a crawler reads them.
+    let mut paths = vec!["/".to_string()];
+    if let Ok(report) = &landing {
+        for row in &report.rows {
+            let path = row.dimension(0);
+            if path.starts_with('/') && !paths.iter().any(|p| p == path) && paths.len() <= PAGES {
+                paths.push(path.to_string());
+            }
+        }
+    }
+    let site_facts = match &site {
+        Some(url) => crawl(url, &paths).await,
+        None => json!({ "note": "no web data stream, so no site to read" }),
+    };
+
+    Ok(json!({
+        "site": site,
+        "property": audit.title(),
+        "days": days,
+        "analytics": {
+            "totals": totals,
+            "landing_pages": rows(&landing, &["sessions", "engagement_rate", "key_events"]),
+            "channels": rows(&channels, &["sessions", "engagement_rate", "key_events"]),
+            "sources": rows(&sources, &["sessions"]),
+            "devices": rows(&devices, &["sessions"]),
+        },
+        "measurement": {
+            "earned": audit.measurement_points(),
+            "max": 20,
+            "checks": audit.findings_json(),
+        },
+        "pages": site_facts,
+    }))
+}
+
+fn round(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
+}
+
+/// Read the site's own files and a few pages, the way a search engine or an
+/// AI crawler would. Best effort throughout: a page that does not answer is a
+/// fact too.
+async fn crawl(site: &str, paths: &[String]) -> Value {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(FETCH_TIMEOUT)
+        .user_agent(concat!(
+            "anacraft-audit/",
+            env!("CARGO_PKG_VERSION"),
+            " (+https://anacraft.dev)"
+        ))
+        .build()
+    else {
+        return Value::Null;
+    };
+    let base = site.trim_end_matches('/');
+
+    let fetch = |path: String| {
+        let client = client.clone();
+        let url = format!("{base}{path}");
+        async move {
+            match client.get(&url).send().await {
+                Ok(res) => {
+                    let status = res.status().as_u16();
+                    let final_url = res.url().to_string();
+                    let body = res.text().await.unwrap_or_default();
+                    (url, status, final_url, body)
+                }
+                Err(e) => (url, 0, String::new(), format!("unreachable: {e}")),
+            }
+        }
+    };
+
+    let robots = fetch("/robots.txt".into()).await;
+    let sitemap = fetch("/sitemap.xml".into()).await;
+    let llms = fetch("/llms.txt".into()).await;
+
+    let mut pages = Vec::new();
+    for path in paths {
+        let (url, status, final_url, body) = fetch(path.clone()).await;
+        let mut page = if status == 200 {
+            read_page(&body)
+        } else {
+            json!({})
+        };
+        page["url"] = json!(url);
+        page["status"] = json!(status);
+        if !final_url.is_empty() && final_url != url {
+            page["redirected_to"] = json!(final_url);
+        }
+        pages.push(page);
+    }
+
+    let excerpt = |body: &str, n: usize| -> String { body.chars().take(n).collect() };
+    json!({
+        "robots_txt": { "status": robots.1, "content": if robots.1 == 200 { excerpt(&robots.3, 2000) } else { String::new() } },
+        "sitemap_xml": { "status": sitemap.1, "urls": if sitemap.1 == 200 { sitemap.3.matches("<loc>").count() } else { 0 } },
+        "llms_txt": { "status": llms.1, "content": if llms.1 == 200 { excerpt(&llms.3, 400) } else { String::new() } },
+        "pages": pages,
+    })
+}
+
+/// What a page says about itself: the tags a crawler reads and the words a
+/// person does.
+fn read_page(html: &str) -> Value {
+    let lower = html.to_ascii_lowercase();
+    let mut meta = serde_json::Map::new();
+    for tag in tags(html, &lower, "meta") {
+        let key = attr(&tag, "name").or_else(|| attr(&tag, "property"));
+        if let (Some(key), Some(content)) = (key, attr(&tag, "content")) {
+            let key = key.to_ascii_lowercase();
+            if matches!(
+                key.as_str(),
+                "description"
+                    | "robots"
+                    | "author"
+                    | "og:title"
+                    | "og:description"
+                    | "og:type"
+                    | "og:image"
+                    | "twitter:card"
+            ) {
+                meta.insert(key, json!(content));
+            }
+        }
+    }
+    let canonical = tags(html, &lower, "link")
+        .into_iter()
+        .find(|t| attr(t, "rel").is_some_and(|r| r.eq_ignore_ascii_case("canonical")))
+        .and_then(|t| attr(&t, "href"));
+    let lang = tags(html, &lower, "html")
+        .first()
+        .and_then(|t| attr(t, "lang"));
+    let images = tags(html, &lower, "img");
+    let missing_alt = images.iter().filter(|t| attr(t, "alt").is_none()).count();
+
+    let mut structured = Vec::new();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find("application/ld+json") {
+        let start = from + at;
+        let Some(open) = lower[start..].find('>') else {
+            break;
+        };
+        let body_start = start + open + 1;
+        let Some(close) = lower[body_start..].find("</script") else {
+            break;
+        };
+        let body = &html[body_start..body_start + close];
+        if let Ok(value) = serde_json::from_str::<Value>(body) {
+            collect_types(&value, &mut structured);
+        }
+        from = body_start + close;
+    }
+    structured.sort();
+    structured.dedup();
+
+    let text = visible_text(html, &lower);
+    json!({
+        "title": inner(html, &lower, "title").first(),
+        "meta": meta,
+        "canonical": canonical,
+        "lang": lang,
+        "h1": inner(html, &lower, "h1"),
+        "h2": inner(html, &lower, "h2").into_iter().take(8).collect::<Vec<_>>(),
+        "structured_data": structured,
+        "images": images.len(),
+        "images_without_alt": missing_alt,
+        "words": text.split_whitespace().count(),
+        "text_excerpt": text.chars().take(EXCERPT).collect::<String>(),
+    })
+}
+
+/// Every `@type` in a JSON-LD block, however it is nested.
+fn collect_types(value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            match map.get("@type") {
+                Some(Value::String(t)) => out.push(t.clone()),
+                Some(Value::Array(ts)) => {
+                    out.extend(ts.iter().filter_map(|t| t.as_str().map(String::from)))
+                }
+                _ => {}
+            }
+            for v in map.values() {
+                collect_types(v, out);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|v| collect_types(v, out)),
+        _ => {}
+    }
+}
+
+/// The opening tags named `name`, as written.
+fn tags(html: &str, lower: &str, name: &str) -> Vec<String> {
+    let needle = format!("<{name}");
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(&needle) {
+        let start = from + at;
+        let after = lower.as_bytes().get(start + needle.len()).copied();
+        // `<meta` but not `<metadata`.
+        if !matches!(after, Some(b' ' | b'\t' | b'\n' | b'\r' | b'/' | b'>')) {
+            from = start + needle.len();
+            continue;
+        }
+        let end = lower[start..]
+            .find('>')
+            .map(|e| start + e + 1)
+            .unwrap_or(lower.len());
+        out.push(html[start..end].to_string());
+        from = end;
+    }
+    out
+}
+
+/// The text inside every `<name>…</name>`, tags stripped and whitespace
+/// collapsed.
+fn inner(html: &str, lower: &str, name: &str) -> Vec<String> {
+    let open = format!("<{name}");
+    let close = format!("</{name}>");
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(&open) {
+        let start = from + at;
+        let Some(gt) = lower[start..].find('>') else {
+            break;
+        };
+        let body_start = start + gt + 1;
+        let Some(end) = lower[body_start..].find(&close) else {
+            break;
+        };
+        let text = strip_tags(&html[body_start..body_start + end]);
+        if !text.is_empty() {
+            out.push(text);
+        }
+        from = body_start + end + close.len();
+    }
+    out
+}
+
+fn strip_tags(fragment: &str) -> String {
+    let mut out = String::with_capacity(fragment.len());
+    let mut in_tag = false;
+    for c in fragment.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                out.push(' ');
+            }
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    decode(&out.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn decode(text: &str) -> String {
+    text.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+}
+
+/// The body's words, without scripts, styles or markup.
+fn visible_text(html: &str, lower: &str) -> String {
+    let start = lower.find("<body").unwrap_or(0);
+    let mut out = String::new();
+    let mut i = start;
+    while i < html.len() {
+        let rest = &lower[i..];
+        let skip = ["<script", "<style", "<noscript", "<svg"]
+            .iter()
+            .find(|t| rest.starts_with(**t))
+            .map(|t| &t[1..]);
+        if let Some(name) = skip {
+            let close = format!("</{name}");
+            match rest.find(&close) {
+                Some(e) => {
+                    i += e + close.len();
+                    continue;
+                }
+                None => break,
+            }
+        }
+        let next = rest[1..].find(['<']).map(|n| n + 1).unwrap_or(rest.len());
+        out.push_str(&html[i..i + next]);
+        out.push(' ');
+        i += next;
+    }
+    strip_tags(&out)
+}
+
+/// One attribute's value from an opening tag, quoted or not.
+fn attr(tag: &str, name: &str) -> Option<String> {
+    let lower = tag.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(name) {
+        let start = from + at;
+        let before = lower.as_bytes().get(start.wrapping_sub(1)).copied();
+        let rest = lower[start + name.len()..].trim_start();
+        if matches!(before, Some(b' ' | b'\t' | b'\n' | b'\r')) && rest.starts_with('=') {
+            let value_at = tag.len() - rest.len() + 1;
+            let value = tag[value_at..].trim_start();
+            let parsed = match value.chars().next() {
+                Some(q @ ('"' | '\'')) => value[1..].split(q).next().map(String::from),
+                Some(_) => value
+                    .split(|c: char| c.is_whitespace() || c == '>')
+                    .next()
+                    .map(String::from),
+                None => None,
+            };
+            return parsed.map(|v| decode(&v));
+        }
+        from = start + name.len();
+    }
+    None
+}
+
+// -------------------------------------------------------------- the service ---
+
+fn endpoint() -> Result<(String, String)> {
+    let (url, key) = crate::license::project()
+        .context("this build has no subscription service, so the CMO audit has nowhere to run")?;
+    Ok((format!("{url}/functions/v1/cmo"), key))
+}
+
+async fn post(token: &str, body: Value) -> Result<Value> {
+    let (url, key) = endpoint()?;
+    let res = reqwest::Client::builder()
+        .timeout(AUDIT_TIMEOUT)
+        .build()?
+        .post(&url)
+        .header("apikey", key)
+        .bearer_auth(token)
+        .json(&body)
+        .send()
+        .await
+        .context("reaching the CMO audit")?;
+    let status = res.status();
+    let text = res.text().await.unwrap_or_default();
+    if !status.is_success() {
+        let message = serde_json::from_str::<Refusal>(&text)
+            .map(|r| r.error.message)
+            .unwrap_or_else(|_| format!("the CMO audit answered {status}: {text}"));
+        anyhow::bail!(message);
+    }
+    serde_json::from_str(&text).context("reading the CMO audit's answer")
+}
+
+/// Ask Claude. Spends credits.
+pub async fn ask(ga: &Ga, facts: Value) -> Result<Answer> {
+    let token = ga.auth().access_token().await?;
+    let value = post(&token, json!({ "facts": facts })).await?;
+    serde_json::from_value(value).context("reading the CMO audit's answer")
+}
+
+// ------------------------------------------------------------------- demo ---
+
+/// A synthetic answer in the shape a real one has, for `--demo`.
+pub fn demo() -> Answer {
+    let fix =
+        |pillar: &str, title: &str, why: &str, steps: &[&str], impact: &str, effort: &str| Fix {
+            pillar: pillar.into(),
+            title: title.into(),
+            why: why.into(),
+            steps: steps.iter().map(|s| s.to_string()).collect(),
+            impact: impact.into(),
+            effort: effort.into(),
+        };
+    let pillar = |key: &str, earned: f64, summary: &str| Pillar {
+        key: key.into(),
+        earned,
+        max: 20.0,
+        summary: summary.into(),
+    };
+    Answer {
+        report: Report {
+            score: 64,
+            max: 100,
+            verdict: "Needs work".into(),
+            summary: "Contoso Labs gets steady organic traffic, but sign-ups are never marked as \
+                      key events, so nothing that works can be told from what does not. Mark \
+                      sign_up first; then give the pricing page a description and an FAQ that AI \
+                      assistants can quote."
+                .into(),
+            pillars: vec![
+                pillar("measurement", 11.0, "Sign-ups arrive but are not key events, and two streams double-count page views."),
+                pillar("crawlability", 17.0, "robots.txt and the sitemap are in order; /docs/legacy returns 404 from three internal links."),
+                pillar("clarity", 13.5, "The home page says what Contoso does, but /pricing has no meta description and two H1s."),
+                pillar("ai_visibility", 8.0, "No llms.txt and no Organization or FAQ structured data, so assistants have little to cite."),
+                pillar("growth", 14.5, "Organic search brings 58% of sessions; paid social engages at half the site's rate."),
+            ],
+            fixes: vec![
+                fix("measurement", "Mark sign_up as a key event", "1,240 sign_up events arrived this month and none count as an outcome, so no channel or page is credited with a sign-up.", &["Run `craft audit --fix` to mark sign_up", "Check the next day's report shows key events by channel"], "high", "minutes"),
+                fix("ai_visibility", "Publish llms.txt and Organization data", "AI assistants answer questions about Contoso from third-party pages because the site gives them nothing structured to cite.", &["Add /llms.txt listing the product, pricing and docs pages with one line each", "Add Organization JSON-LD with name, logo, sameAs links to the home page head"], "high", "hours"),
+                fix("clarity", "Give /pricing one H1 and a description", "/pricing is the third landing page and has two H1s and no meta description, so search shows an arbitrary snippet.", &["Keep a single H1: 'Contoso pricing'", "Add a 150-character meta description naming the plans and the free tier"], "medium", "minutes"),
+                fix("ai_visibility", "Add an FAQ to /pricing", "Pricing questions are what people ask assistants, and a marked-up FAQ is what they quote.", &["Write five questions buyers ask, with two-sentence answers", "Mark them up as FAQPage JSON-LD"], "medium", "hours"),
+                fix("growth", "Move paid social budget to search", "Paid social engages at 31% against 62% site-wide and drove no sign-ups in the period.", &["Cut the paid social campaign by half for two weeks", "Compare sign-ups per session by channel with `craft report`"], "medium", "days"),
+                fix("crawlability", "Fix the links to /docs/legacy", "Three internal links return 404, which wastes crawl budget and loses visitors.", &["Redirect /docs/legacy to /docs", "Update the three links in the footer and the changelog"], "low", "minutes"),
+            ],
+        },
+        model: "claude-sonnet-5-5".into(),
+        cost_credits: 0.0,
+        credits: Credits {
+            allowance: 150.0,
+            spent: 28.4,
+            remaining: 121.6,
+        },
+    }
+}
+
+// --------------------------------------------------------------------- TUI ---
+
+/// What the screen shows.
+pub struct View {
+    pub site: String,
+    pub days: u32,
+    pub answer: Answer,
+    pub agent: String,
+    pub demo: bool,
+}
+
+/// What the person asked for when they left the screen.
+pub enum Exit {
+    Quit,
+    Rerun,
+}
+
+pub fn interactive() -> bool {
+    std::io::stdout().is_terminal() && std::io::stdin().is_terminal()
+}
+
+/// Draw the report until the person leaves it.
+pub fn show(view: &mut View) -> Result<Exit> {
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+
+    let mut terminal = ratatui::init();
+    let mut list = ListState::default().with_selected(Some(0));
+    let mut toast: Option<(String, std::time::Instant)> = None;
+    let fixes = view.answer.report.fixes.len();
+
+    let exit = loop {
+        if toast
+            .as_ref()
+            .is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(3))
+        {
+            toast = None;
+        }
+        terminal
+            .draw(|frame| draw(frame, view, &mut list, toast.as_ref().map(|t| t.0.as_str())))?;
+
+        if !event::poll(Duration::from_millis(250))? {
+            continue;
+        }
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        match key.code {
+            KeyCode::Char('q') | KeyCode::Esc => break Exit::Quit,
+            KeyCode::Down | KeyCode::Char('j') if fixes > 0 => {
+                let next = list.selected().map(|i| (i + 1) % fixes).unwrap_or(0);
+                list.select(Some(next));
+            }
+            KeyCode::Up | KeyCode::Char('k') if fixes > 0 => {
+                let prev = list
+                    .selected()
+                    .map(|i| (i + fixes - 1) % fixes)
+                    .unwrap_or(0);
+                list.select(Some(prev));
+            }
+            KeyCode::Char('c') => {
+                if let Some(fix) = list
+                    .selected()
+                    .and_then(|i| view.answer.report.fixes.get(i))
+                {
+                    crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &[fix]));
+                    toast = Some((
+                        format!("fix prompt for {} copied", agent_label(&view.agent)),
+                        std::time::Instant::now(),
+                    ));
+                }
+            }
+            KeyCode::Char('a') => {
+                let all: Vec<&Fix> = view.answer.report.fixes.iter().collect();
+                crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &all));
+                toast = Some((
+                    format!(
+                        "all {} fixes copied for {}",
+                        all.len(),
+                        agent_label(&view.agent)
+                    ),
+                    std::time::Instant::now(),
+                ));
+            }
+            KeyCode::Char('g') => {
+                view.agent = next_agent(&view.agent).to_string();
+                if let Ok(mut cfg) = crate::config::Config::load() {
+                    cfg.agent = Some(view.agent.clone());
+                    let _ = cfg.save();
+                }
+            }
+            KeyCode::Char('r') if !view.demo => break Exit::Rerun,
+            _ => {}
+        }
+    };
+
+    ratatui::restore();
+    Ok(exit)
+}
+
+fn score_color(score: f64, max: f64) -> Color {
+    let frac = if max > 0.0 { score / max } else { 0.0 };
+    if frac >= 0.8 {
+        ore::emerald()
+    } else if frac >= 0.6 {
+        ore::gold()
+    } else {
+        ore::redstone()
+    }
+}
+
+fn impact_color(impact: &str) -> Color {
+    match impact {
+        "high" => ore::redstone(),
+        "medium" => ore::gold(),
+        _ => ore::stone(),
+    }
+}
+
+fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str>) {
+    let area = frame.area();
+    frame.render_widget(
+        Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
+        area,
+    );
+
+    let [head, top, bottom, foot] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(14),
+        Constraint::Min(8),
+        Constraint::Length(1),
+    ])
+    .areas(area);
+
+    let report = &view.answer.report;
+    let credits = &view.answer.credits;
+    let host = view
+        .site
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/');
+    let mut header = vec![
+        Span::styled(
+            format!(" {} CMO AUDIT ", glyph::PICKAXE),
+            Style::default()
+                .fg(theme::ink())
+                .bg(theme::accent())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("  {host}  ·  last {} days  ·  {MODEL_LABEL}", view.days),
+            Style::default().fg(theme::sage()),
+        ),
+    ];
+    if view.demo {
+        header.push(Span::styled(
+            "  ·  synthetic demo",
+            Style::default().fg(ore::gold()),
+        ));
+    } else {
+        header.push(Span::styled(
+            format!(
+                "  ·  this audit {:.0} credits  ·  {:.0} of {:.0} left this month",
+                view.answer.cost_credits.ceil(),
+                credits.remaining.floor(),
+                credits.allowance
+            ),
+            Style::default().fg(theme::sage()),
+        ));
+    }
+    frame.render_widget(Paragraph::new(Line::from(header)), head);
+
+    // --- the score and the pillars -----------------------------------------
+    let panel = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(theme::shadow()))
+        .style(Style::default().bg(theme::bg()));
+    let inner = panel.inner(top);
+    frame.render_widget(panel, top);
+
+    let [ring_area, words_area, pillars_area] = Layout::horizontal([
+        Constraint::Length(24),
+        Constraint::Length(34),
+        Constraint::Min(30),
+    ])
+    .areas(inner);
+
+    draw_ring(frame, ring_area, report.score as f64, report.max as f64);
+
+    let color = score_color(report.score as f64, report.max as f64);
+    let words = Text::from(vec![
+        Line::from(vec![
+            Span::styled(
+                "Audit score  ",
+                Style::default().add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                format!(" {} ", report.verdict),
+                Style::default().fg(theme::ink()).bg(color),
+            ),
+        ]),
+        Line::from(""),
+        Line::from(Span::styled(
+            report.summary.clone(),
+            Style::default().fg(theme::sage()),
+        )),
+    ]);
+    frame.render_widget(
+        Paragraph::new(words).wrap(Wrap { trim: true }),
+        pad(words_area, 1, 0),
+    );
+
+    let mut lines = vec![Line::from(vec![Span::styled(
+        format!(
+            "{:<14} {:<22} {:>9}  {}",
+            "Pillar", "Points earned", "Score", "Open fixes"
+        ),
+        Style::default().fg(theme::sage()),
+    )])];
+    let bar_cells = 22usize;
+    for p in &report.pillars {
+        let frac = if p.max > 0.0 { p.earned / p.max } else { 0.0 };
+        let filled = ((frac * bar_cells as f64).round() as usize).min(bar_cells);
+        let open = report.fixes.iter().filter(|f| f.pillar == p.key).count();
+        lines.push(Line::from(""));
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{:<14} ", pillar_label(&p.key)),
+                Style::default().add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                glyph::FULL.to_string().repeat(filled),
+                Style::default().fg(score_color(p.earned, p.max)),
+            ),
+            Span::styled(
+                glyph::EMPTY.to_string().repeat(bar_cells - filled),
+                Style::default().fg(theme::shadow()),
+            ),
+            Span::raw(format!(
+                " {:>9}",
+                format!("{} / {}", trim(p.earned), trim(p.max))
+            )),
+            Span::styled(
+                format!(
+                    "  {}",
+                    match open {
+                        0 => "—".to_string(),
+                        1 => "1 fix".to_string(),
+                        n => format!("{n} fixes"),
+                    }
+                ),
+                Style::default().fg(theme::sage()),
+            ),
+        ]));
+    }
+    frame.render_widget(Paragraph::new(lines), pad(pillars_area, 1, 0));
+
+    // --- the fixes ---------------------------------------------------------
+    let [left, right] =
+        Layout::horizontal([Constraint::Percentage(45), Constraint::Percentage(55)]).areas(bottom);
+
+    let items: Vec<ListItem> = report
+        .fixes
+        .iter()
+        .map(|f| {
+            ListItem::new(Line::from(vec![
+                Span::styled(
+                    format!("{} {:<6} ", glyph::GEM, f.impact.to_uppercase()),
+                    Style::default().fg(impact_color(&f.impact)),
+                ),
+                Span::raw(f.title.clone()),
+            ]))
+        })
+        .collect();
+    let fixes = List::new(items)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(theme::shadow()))
+                .title(Span::styled(
+                    format!(" Recommended fixes · {} ", report.fixes.len()),
+                    Style::default()
+                        .fg(theme::accent())
+                        .add_modifier(Modifier::BOLD),
+                ))
+                .style(Style::default().bg(theme::bg())),
+        )
+        .highlight_style(
+            Style::default()
+                .bg(theme::bg_lift())
+                .add_modifier(Modifier::BOLD),
+        )
+        .highlight_symbol("▶ ");
+    frame.render_stateful_widget(fixes, left, list);
+
+    let detail = match list.selected().and_then(|i| report.fixes.get(i)) {
+        Some(f) => {
+            let mut lines = vec![
+                Line::from(Span::styled(
+                    f.title.clone(),
+                    Style::default().add_modifier(Modifier::BOLD),
+                )),
+                Line::from(Span::styled(
+                    format!(
+                        "{}  ·  {} impact  ·  takes {}",
+                        pillar_label(&f.pillar),
+                        f.impact,
+                        f.effort
+                    ),
+                    Style::default().fg(theme::sage()),
+                )),
+                Line::from(""),
+                Line::from(f.why.clone()),
+                Line::from(""),
+            ];
+            for (i, step) in f.steps.iter().enumerate() {
+                lines.push(Line::from(vec![
+                    Span::styled(format!("{}. ", i + 1), Style::default().fg(theme::accent())),
+                    Span::raw(step.clone()),
+                ]));
+            }
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                format!(
+                    "c copies this fix as a prompt for {} · g changes the agent",
+                    agent_label(&view.agent)
+                ),
+                Style::default().fg(theme::sage()),
+            )));
+            Text::from(lines)
+        }
+        None => Text::from("No fixes — nothing to do."),
+    };
+    frame.render_widget(
+        Paragraph::new(detail).wrap(Wrap { trim: false }).block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(theme::shadow()))
+                .style(Style::default().bg(theme::bg()))
+                .padding(ratatui::widgets::Padding::horizontal(1)),
+        ),
+        right,
+    );
+
+    // --- keys --------------------------------------------------------------
+    let key = |k: &str, what: &str| {
+        vec![
+            Span::styled(
+                format!(" [{k}]"),
+                Style::default()
+                    .fg(ore::gold())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(what.to_string(), Style::default().fg(theme::sage())),
+        ]
+    };
+    let mut spans = Vec::new();
+    spans.extend(key("↑↓", "fix"));
+    spans.extend(key("c", "copy fix prompt"));
+    spans.extend(key("a", "copy all"));
+    spans.extend(key("g", &format!("agent: {}", agent_label(&view.agent))));
+    if !view.demo {
+        spans.extend(key("r", "re-run"));
+    }
+    spans.extend(key("q", "quit"));
+    if let Some(message) = toast {
+        spans.push(Span::styled(
+            format!("   ✓ {message}"),
+            Style::default().fg(ore::emerald()),
+        ));
+    }
+    frame.render_widget(Paragraph::new(Line::from(spans)), foot);
+}
+
+/// The score as a ring, drawn in braille, filled clockwise from the top.
+fn draw_ring(frame: &mut Frame, area: Rect, score: f64, max: f64) {
+    let frac = if max > 0.0 {
+        (score / max).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let color = score_color(score, max);
+    let mut lit = Vec::new();
+    let mut unlit = Vec::new();
+    let steps = 360;
+    let mut r = 0.72;
+    while r <= 1.0 {
+        for i in 0..steps {
+            let theta = i as f64 / steps as f64 * std::f64::consts::TAU;
+            let point = (r * theta.sin(), r * theta.cos());
+            if (i as f64 / steps as f64) <= frac {
+                lit.push(point);
+            } else {
+                unlit.push(point);
+            }
+        }
+        r += 0.035;
+    }
+    // Terminal cells are about twice as tall as they are wide, so the x range
+    // is stretched to keep the ring round in a 24×11 box.
+    let ring = Canvas::default()
+        .marker(Marker::Braille)
+        .background_color(theme::bg())
+        .x_bounds([-1.15, 1.15])
+        .y_bounds([-1.15, 1.15])
+        .paint(move |ctx| {
+            ctx.draw(&Points {
+                coords: &unlit,
+                color: theme::shadow(),
+            });
+            ctx.draw(&Points {
+                coords: &lit,
+                color,
+            });
+        });
+    frame.render_widget(ring, area);
+
+    let middle = Rect {
+        x: area.x + area.width.saturating_sub(8) / 2,
+        y: area.y + area.height.saturating_sub(2) / 2,
+        width: 8.min(area.width),
+        height: 2.min(area.height),
+    };
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::from(Span::styled(
+                format!("{}", score.round() as i64),
+                Style::default()
+                    .fg(theme::fg())
+                    .add_modifier(Modifier::BOLD),
+            )),
+            Line::from(Span::styled(
+                format!("of {}", max.round() as i64),
+                Style::default().fg(theme::sage()),
+            )),
+        ])
+        .alignment(Alignment::Center),
+        middle,
+    );
+}
+
+fn pad(area: Rect, x: u16, y: u16) -> Rect {
+    Rect {
+        x: area.x + x,
+        y: area.y + y,
+        width: area.width.saturating_sub(2 * x),
+        height: area.height.saturating_sub(2 * y),
+    }
+}
+
+/// `16.5`, `20`, never `20.0`.
+fn trim(v: f64) -> String {
+    if (v - v.round()).abs() < 0.05 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{v:.1}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_says_what_it_is() {
+        let html = r#"<!doctype html><html lang="en"><head>
+            <title>Contoso &amp; Co</title>
+            <meta name="description" content="Tools for teams">
+            <meta property="og:title" content='Contoso'>
+            <link rel="canonical" href="https://contoso.test/">
+            <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization"},{"@type":"WebSite"}]}</script>
+            </head><body><h1>Ship <em>faster</em></h1><h2>Why</h2>
+            <script>var x = "<h1>not this</h1>";</script>
+            <p>Five words of real text.</p><img src="a.png"><img src="b.png" alt="b"></body></html>"#;
+        let page = read_page(html);
+        assert_eq!(page["title"], "Contoso & Co");
+        assert_eq!(page["meta"]["description"], "Tools for teams");
+        assert_eq!(page["meta"]["og:title"], "Contoso");
+        assert_eq!(page["canonical"], "https://contoso.test/");
+        assert_eq!(page["lang"], "en");
+        assert_eq!(page["h1"][0], "Ship faster");
+        assert_eq!(page["images_without_alt"], 1);
+        assert_eq!(page["structured_data"], json!(["Organization", "WebSite"]));
+        assert!(!page["text_excerpt"].as_str().unwrap().contains("not this"));
+    }
+
+    #[test]
+    fn the_fix_prompt_is_written_for_the_agent() {
+        let answer = demo();
+        let fixes: Vec<&Fix> = answer.report.fixes.iter().take(2).collect();
+        let claude = fix_prompt("claude", "https://contoso.test", &fixes);
+        assert!(claude.starts_with("You are Claude Code"));
+        assert!(claude.contains("1. Mark sign_up as a key event"));
+        assert!(claude.contains("craft mcp"));
+        let lovable = fix_prompt("lovable", "https://contoso.test", &fixes);
+        assert!(lovable.starts_with("You are Lovable"));
+        assert!(!lovable.contains("craft mcp"));
+    }
+
+    #[test]
+    fn the_agents_go_round() {
+        let mut key = AGENTS[0].0;
+        for _ in 0..AGENTS.len() {
+            key = next_agent(key);
+        }
+        assert_eq!(key, AGENTS[0].0);
+    }
+
+    #[test]
+    fn the_demo_adds_up() {
+        let report = demo().report;
+        let sum: f64 = report.pillars.iter().map(|p| p.earned).sum();
+        assert_eq!(sum.round() as u32, report.score);
+    }
+}

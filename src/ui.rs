@@ -451,7 +451,7 @@ impl Wired {
 /// Wayland clipboard this process could reach is on the wrong computer. The
 /// terminal never answers, and some are configured not to listen at all, so
 /// this cannot report success; that is what the overlay is for.
-fn to_clipboard(text: &str) {
+pub(crate) fn to_clipboard(text: &str) {
     use base64::Engine;
     use std::io::Write;
 

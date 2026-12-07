@@ -151,6 +151,11 @@ pub struct Config {
     /// tier, which reads as Basic ([`Config::tier`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tier: Option<crate::license::Tier>,
+    /// The AI agent the site is built with — `claude`, `lovable`, `base44`
+    /// and so on — which is who the CMO audit's fix prompt is written for.
+    /// Chosen in the audit with `g` and remembered here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
 }
 
 /// Keeps `supporter = false` out of the written config, the way every other
@@ -213,6 +218,7 @@ impl Config {
             // never carries the flag.
             supporter: false,
             tier: None,
+            agent: None,
         };
         if let Some(id) = old.property_id {
             cfg.properties.push(Property {

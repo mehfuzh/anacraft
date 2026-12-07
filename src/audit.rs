@@ -381,6 +381,43 @@ impl Audit {
     fn fix_for(&self, check: &str) -> Option<&Fix> {
         self.plan.iter().find(|f| f.check == check)
     }
+
+    pub(crate) fn property(&self) -> &str {
+        &self.property
+    }
+
+    pub(crate) fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub(crate) fn days(&self) -> u32 {
+        self.days
+    }
+
+    /// The CMO audit's Measurement pillar, out of 20: what these checks found,
+    /// scored here rather than by Claude so the one pillar anacraft can prove
+    /// is scored the same way every time.
+    pub(crate) fn measurement_points(&self) -> f64 {
+        let lost = 6 * self.count(Grade::Critical)
+            + 3 * self.count(Grade::Warning)
+            + self.count(Grade::Note);
+        (20.0 - lost as f64).max(0.0)
+    }
+
+    /// The findings as the CMO audit is told them: what was checked, what is
+    /// wrong, and the evidence, without the terminal's formatting.
+    pub(crate) fn findings_json(&self) -> Value {
+        json!({
+            "checks_run": self.checks,
+            "findings": self.findings.iter().map(|f| json!({
+                "check": f.check,
+                "grade": f.grade.slug(),
+                "headline": f.headline,
+                "detail": f.detail,
+                "evidence": f.evidence,
+            })).collect::<Vec<_>>(),
+        })
+    }
 }
 
 // ------------------------------------------------------------------ checks ---
@@ -1554,6 +1591,9 @@ pub struct Options {
     pub demo: bool,
     /// Apply the plan the report prints, instead of only printing it.
     pub fix: bool,
+    /// The CMO audit: `Some(true)` forces it, `Some(false)` skips it, and
+    /// `None` runs it when the report is panels for a person at a terminal.
+    pub ai: Option<bool>,
 }
 
 /// Apply the plan, and say what happened to each part of it.
@@ -1691,6 +1731,22 @@ async fn apply(ga: &Ga, property: &str, audit: &Audit, quiet: bool) -> Result<Ve
 pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<()> {
     let days = opts.days.max(1);
 
+    let to_a_screen = matches!(opts.format, Format::Panels);
+    let use_ai = !opts.fix && opts.ai.unwrap_or(to_a_screen && crate::cmo::interactive());
+
+    if opts.demo && use_ai && to_a_screen && crate::cmo::interactive() {
+        // The CMO audit's shop window: a synthetic answer, no credits.
+        let mut view = crate::cmo::View {
+            site: "https://contoso.example".into(),
+            days,
+            answer: crate::cmo::demo(),
+            agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
+            demo: true,
+        };
+        crate::cmo::show(&mut view)?;
+        return Ok(());
+    }
+
     if opts.demo {
         // The shop window, same as everywhere else: what the report looks like,
         // before anything is paid for or connected.
@@ -1720,6 +1776,12 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     let ga = Ga::new()?;
     let audit = examine(&ga, &id, &title, days).await?;
 
+    if use_ai {
+        if let Some(done) = cmo_audit(&ga, cfg, &audit, to_a_screen).await? {
+            return done;
+        }
+    }
+
     // Report first, then repair. The order is the whole argument for letting a
     // command that reads also write: nobody is asked to trust a fix they have
     // not been shown the reason for, and a `--fix` run is a `craft audit` run
@@ -1728,7 +1790,6 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     // For a person. The other two formats are one object on stdout, and a
     // second one after it is not something a pipe can read — so those repair
     // first and report once, with what was repaired inside the object.
-    let to_a_screen = matches!(opts.format, Format::Panels);
     if to_a_screen {
         emit(&audit, opts.format, &[]);
     }
@@ -1744,6 +1805,65 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     }
 
     finish(&audit, &repaired)
+}
+
+/// Gather, ask Claude, and show the answer. `Some` when the run is finished
+/// here; `None` when the CMO audit could not run and the measurement report
+/// should be printed instead, with the reason already said.
+async fn cmo_audit(
+    ga: &Ga,
+    cfg: &Config,
+    audit: &Audit,
+    to_a_screen: bool,
+) -> Result<Option<Result<()>>> {
+    let interactive = to_a_screen && crate::cmo::interactive();
+    loop {
+        if to_a_screen {
+            println!(
+                "\n  {} reading {} and asking Claude for a CMO audit — about a minute",
+                paint(crate::theme::glyph::PICKAXE, ore::iron()),
+                bold(audit.title()),
+            );
+        }
+        let facts = crate::cmo::gather(ga, audit).await?;
+        let answer = match crate::cmo::ask(ga, facts.clone()).await {
+            Ok(answer) => answer,
+            Err(e) => {
+                if to_a_screen {
+                    println!("  {}", paint(&format!("{e}"), ore::gold()));
+                    println!(
+                        "  {}\n",
+                        dim("showing the measurement checks instead — `--no-ai` skips the CMO audit")
+                    );
+                } else {
+                    eprintln!("CMO audit unavailable: {e}");
+                }
+                return Ok(None);
+            }
+        };
+
+        if !interactive {
+            let mut out = as_json(audit, &[]);
+            out["cmo"] = serde_json::to_value(&answer)?;
+            println!("{out}");
+            return Ok(Some(finish(audit, &[])));
+        }
+
+        let mut view = crate::cmo::View {
+            site: facts["site"]
+                .as_str()
+                .map(String::from)
+                .unwrap_or_else(|| audit.title().to_string()),
+            days: audit.days(),
+            answer,
+            agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
+            demo: false,
+        };
+        match crate::cmo::show(&mut view)? {
+            crate::cmo::Exit::Quit => return Ok(Some(Ok(()))),
+            crate::cmo::Exit::Rerun => continue,
+        }
+    }
 }
 
 fn emit(audit: &Audit, format: Format, repaired: &[&str]) {

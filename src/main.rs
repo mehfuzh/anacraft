@@ -5,6 +5,7 @@ mod audit;
 mod auth;
 mod avatar;
 mod burn;
+mod cmo;
 mod config;
 mod configure;
 mod ga;
@@ -205,6 +206,13 @@ enum Command {
         /// Audit synthetic data — no Google account, no subscription.
         #[arg(long)]
         demo: bool,
+        /// Skip the CMO audit: only the measurement checks, no credits spent.
+        /// It runs by default when the report is for a person at a terminal.
+        #[arg(long, conflicts_with = "ai")]
+        no_ai: bool,
+        /// Run the CMO audit even when the output is json, for a script.
+        #[arg(long)]
+        ai: bool,
     },
     /// Check the numbers against their own recent normal, and report what moved.
     ///
@@ -419,6 +427,8 @@ async fn run() -> Result<()> {
             format,
             fix,
             demo,
+            no_ai,
+            ai,
         } => {
             audit::run(
                 &cfg,
@@ -428,6 +438,13 @@ async fn run() -> Result<()> {
                     format,
                     demo,
                     fix,
+                    ai: if no_ai {
+                        Some(false)
+                    } else if ai {
+                        Some(true)
+                    } else {
+                        None
+                    },
                 },
             )
             .await
