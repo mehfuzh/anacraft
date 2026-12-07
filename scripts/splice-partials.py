@@ -30,7 +30,7 @@ PAGES = [
     "serve.html",
     "setup-ga4.html",
     "pricing.html",
-    "lovable.html",
+    "agents.html",
     "burn.html",
     "success.html",
     "privacy.html",

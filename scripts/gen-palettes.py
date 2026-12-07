@@ -146,12 +146,12 @@ def css(p):
 
 # Every page that carries the site chrome. A palette picked on the homepage has
 # to survive a click through to a guide, so all of them get the blocks and the
-# restore — `lovable.html` excepted, which styles itself and has no `:root` in
+# restore — `agents.html` excepted, which styles itself and has no `:root` in
 # the shared shape to hang them off.
 PAGES = [
     "index.html", "audit.html", "mcp.html", "serve.html", "alerts.html",
     "setup-ga4.html", "pricing.html", "burn.html", "success.html",
-    "privacy.html", "terms.html", "lovable.html",
+    "privacy.html", "terms.html", "agents.html",
 ]
 
 # The stylesheet `craft serve` carries in the binary and serves at `/app.css`.
@@ -209,7 +209,7 @@ def prepare(text, name):
     if START not in text:
         # Straight after `:root { ... }`, so a palette block overrides it by
         # specificity and by source order both. The indent is read off the
-        # `:root` line rather than assumed: lovable.html is indented four.
+        # `:root` line rather than assumed: agents.html is indented four.
         m = re.search(r"^([ \t]*):root\s*\{", text, re.M)
         if not m:
             sys.exit(f"{name}: no :root to hang the palettes off")
