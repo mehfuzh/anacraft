@@ -21,6 +21,13 @@ Key facts:
 - [Set up GA4](https://anacraft.dev/setup-ga4.html): creating a GA4 property and the console work after it
 - [craft serve](https://anacraft.dev/serve.html): a local API and page to register a GA4 tag without a terminal
 
+## Pricing
+
+- Miner, free: no card and no expiry. The dashboard, the one-shot reports, `craft watch` with Slack alerts, `craft mcp` and `craft serve`.
+- Anacrafter, $2.99 a month, cancel any time: `craft configure`, and `craft audit` with the CMO audit. It includes 150 CMO audit credits a month (about 35 audits, renewed on the 1st) and the sixteen GA4 measurement checks.
+- One subscription covers every machine you sign in on with the same Google account. `craft audit --demo` shows the CMO audit on sample data without a subscription.
+- Details: https://anacraft.dev/pricing.html
+
 ## Install
 
 - macOS and Linux: `curl -fsSL https://anacraft.dev/install.sh | bash`

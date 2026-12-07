@@ -11,7 +11,106 @@
 <meta property="og:url" content="https://anacraft.dev/pricing.html">
 <meta property="og:title" content="Pricing — anacraft">
 <meta property="og:description" content="The dashboard, the one-shot reports, craft watch and its Slack alerts, craft mcp and craft serve are free. craft configure and craft audit — with 150 CMO audit credits a month from Claude — are one plan, Anacrafter: $2.99 a month, in the browser or with craft subscribe.">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "anacraft",
+ "alternateName": "craft",
+ "applicationCategory": "BusinessApplication",
+ "operatingSystem": "macOS, Linux, Windows",
+ "url": "https://anacraft.dev/",
+ "license": "https://www.apache.org/licenses/LICENSE-2.0",
+ "description": "A Google Analytics 4 dashboard and CLI for the terminal. The dashboard, reports, craft watch, craft mcp and craft serve are free; the Anacrafter plan adds craft configure and craft audit with the CMO audit.",
+ "offers": [
+  {
+   "@type": "Offer",
+   "name": "Miner",
+   "price": "0",
+   "priceCurrency": "USD",
+   "url": "https://anacraft.dev/pricing.html",
+   "description": "Free, with no card and no expiry: the dashboard, one-shot reports, craft watch with Slack alerts, craft mcp and craft serve."
+  },
+  {
+   "@type": "Offer",
+   "name": "Anacrafter",
+   "price": "2.99",
+   "priceCurrency": "USD",
+   "url": "https://anacraft.dev/pricing.html",
+   "priceSpecification": {
+    "@type": "UnitPriceSpecification",
+    "price": "2.99",
+    "priceCurrency": "USD",
+    "billingDuration": "P1M",
+    "unitCode": "MON",
+    "referenceQuantity": {
+     "@type": "QuantitativeValue",
+     "value": 1,
+     "unitCode": "MON"
+    }
+   },
+   "description": "$2.99 a month, cancel any time: craft configure, craft audit with 150 CMO audit credits a month (about 35 audits), the sixteen measurement checks, and everything in Miner."
+  }
+ ]
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Is anacraft free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. The Miner tier is free with no card and no expiry: the dashboard, the one-shot reports, craft watch with Slack alerts, craft mcp and craft serve. anacraft is open source under Apache-2.0."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How much does the Anacrafter plan cost?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "$2.99 a month, and you can cancel any time. It is the only paid plan."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What does the Anacrafter plan add?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "craft configure, which creates the GA4 property and its web stream and prints the tag, and craft audit, the CMO audit: Claude scores the site out of 100 and ranks the fixes. It includes 150 CMO audit credits a month, enough for about 35 audits, renewed on the 1st, and the sixteen measurement checks with --fix."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can I try the CMO audit without subscribing?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. craft audit --demo shows the whole CMO audit on sample data and needs no subscription."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I use my subscription on a second machine?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Sign in with the same Google account: run craft login, then craft subscribe --check. One subscription covers every machine you sign in on."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How do I get a refund or change my card?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Email support@anacraft.dev about a payment that has not landed, a card that needs changing, a refund, or an email that does not match your Google account, and a person will answer."
+   }
+  }
+ ]
+}
+</script>
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
