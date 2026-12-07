@@ -28,6 +28,7 @@
 
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::time::Duration;
 
 use anyhow::Result;
 use ratatui::style::Color;
@@ -1755,7 +1756,10 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
             property: String::new(),
             notice: None,
         };
-        crate::cmo::show(&mut view)?;
+        let mut terminal = ratatui::init();
+        let shown = crate::cmo::show(&mut terminal, &mut view);
+        ratatui::restore();
+        shown?;
         return Ok(());
     }
 
@@ -1942,6 +1946,20 @@ async fn cmo_screen(
     facts: Value,
     answer: crate::cmo::Answer,
 ) -> Result<Result<()>> {
+    let mut terminal = ratatui::init();
+    let result = cmo_sites(&mut terminal, ga, cfg, first, facts, answer).await;
+    ratatui::restore();
+    result
+}
+
+async fn cmo_sites(
+    terminal: &mut ratatui::DefaultTerminal,
+    ga: &Ga,
+    cfg: &Config,
+    first: &Audit,
+    facts: Value,
+    answer: crate::cmo::Answer,
+) -> Result<Result<()>> {
     let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
     if !rotation.iter().any(|id| id == first.property()) {
         rotation = vec![first.property().to_string()];
@@ -1969,45 +1987,69 @@ async fn cmo_screen(
     );
     let mut notice = None;
     let mut agent = cfg.agent.clone().unwrap_or_else(|| "claude".into());
+    // The screen being left, drawn behind the loading box while the next site
+    // is audited, and where Esc or a failure goes back to.
+    let mut last: Option<(usize, crate::cmo::View)> = None;
+    // `r` audits the site on screen again; until that answer lands, the old
+    // one stays, so a failed re-run still has something to go back to.
+    let mut refresh = false;
 
     loop {
         let id = rotation[index].clone();
-        if !seen.contains_key(&id) {
+        if refresh || !seen.contains_key(&id) {
+            refresh = false;
             let title = cfg
                 .find(&id)
                 .map(|p| p.display())
                 .unwrap_or_else(|| format!("property {id}"));
-            println!(
-                "\n  {} reading {} and asking Claude for a CMO audit — about a minute",
-                paint(glyph::PICKAXE, ore::iron()),
-                bold(&title),
-            );
-            let fetched = async {
+            let fetch = async {
                 let audit = examine(ga, &id, &title, days).await?;
                 let facts = crate::cmo::gather(ga, &audit).await?;
                 let answer = crate::cmo::ask(ga, facts.clone()).await?;
                 anyhow::Ok((facts, answer))
-            }
-            .await;
+            };
+            tokio::pin!(fetch);
+            let started = std::time::Instant::now();
+            let fetched = loop {
+                let Some((_, behind)) = &last else {
+                    break Some(fetch.as_mut().await);
+                };
+                tokio::select! {
+                    done = &mut fetch => break Some(done),
+                    // Drawing and the key check share the wait, so the
+                    // spinner turns and Esc is felt within a tenth of a second.
+                    left = async {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
+                        crate::cmo::loading(terminal, behind, &title, started, Duration::from_millis(100))
+                    } => {
+                        if left? {
+                            break None;
+                        }
+                    }
+                }
+            };
             match fetched {
-                Ok((facts, answer)) => {
+                Some(Ok((facts, answer))) => {
                     let site = site_of(&facts, &title);
                     seen.insert(
                         id.clone(),
                         Seen {
-                            title,
+                            title: title.clone(),
                             site,
                             answer,
                         },
                     );
                 }
-                Err(e) => {
-                    // Back to the property that was on screen, saying why.
-                    notice = Some(format!("{title}: {e}"));
-                    index = rotation
-                        .iter()
-                        .position(|id| seen.contains_key(id))
-                        .unwrap_or(0);
+                // Esc, or a failure: back to the site that was on screen,
+                // saying why when there is a why.
+                failed => {
+                    if let Some(Err(e)) = failed {
+                        notice = Some(format!("{title}: {e}"));
+                    }
+                    index = last.as_ref().map(|(at, _)| *at).unwrap_or(0);
+                    if !seen.contains_key(&rotation[index]) {
+                        return Ok(Ok(()));
+                    }
                     continue;
                 }
             }
@@ -2033,13 +2075,12 @@ async fn cmo_screen(
             property: id.clone(),
             notice: notice.take(),
         };
-        let exit = crate::cmo::show(&mut view)?;
-        agent = view.agent;
+        let exit = crate::cmo::show(terminal, &mut view)?;
+        agent = view.agent.clone();
+        last = Some((index, view));
         match exit {
             crate::cmo::Exit::Quit => return Ok(Ok(())),
-            crate::cmo::Exit::Rerun => {
-                seen.remove(&id);
-            }
+            crate::cmo::Exit::Rerun => refresh = true,
             crate::cmo::Exit::Next => index = (index + 1) % rotation.len(),
             crate::cmo::Exit::Prev => index = (index + rotation.len() - 1) % rotation.len(),
         }

@@ -804,10 +804,11 @@ pub fn interactive() -> bool {
 }
 
 /// Draw the report until the person leaves it.
-pub fn show(view: &mut View) -> Result<Exit> {
+/// The terminal is the caller's: it stays open between sites, so Tab to one
+/// not yet audited shows its progress here instead of dropping to the shell.
+pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<Exit> {
     use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 
-    let mut terminal = ratatui::init();
     let mut list = ListState::default().with_selected(Some(0));
     let mut toast: Option<(String, std::time::Instant)> = view
         .notice
@@ -897,8 +898,89 @@ pub fn show(view: &mut View) -> Result<Exit> {
         }
     };
 
-    ratatui::restore();
     Ok(exit)
+}
+
+/// One frame of "auditing the next site": the audit being left stays behind a
+/// box saying what is happening and for how long. Waits up to `wait` for a key
+/// and says whether it was Esc or q — leave this site alone, stay where I was.
+pub fn loading(
+    terminal: &mut ratatui::DefaultTerminal,
+    behind: &View,
+    title: &str,
+    started: std::time::Instant,
+    wait: Duration,
+) -> Result<bool> {
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+
+    let elapsed = started.elapsed().as_secs_f64();
+    terminal.draw(|frame| draw_loading(frame, behind, title, elapsed))?;
+
+    if !event::poll(wait)? {
+        return Ok(false);
+    }
+    Ok(matches!(
+        event::read()?,
+        Event::Key(key) if key.kind == KeyEventKind::Press
+            && matches!(key.code, KeyCode::Esc | KeyCode::Char('q'))
+    ))
+}
+
+fn draw_loading(frame: &mut Frame, behind: &View, title: &str, elapsed: f64) {
+    {
+        let mut list = ListState::default().with_selected(Some(0));
+        draw(frame, behind, &mut list, None);
+
+        let area = frame.area();
+        let width = 72.min(area.width);
+        let height = 8.min(area.height);
+        let rect = Rect {
+            x: area.x + (area.width - width) / 2,
+            y: area.y + (area.height - height) / 2,
+            width,
+            height,
+        };
+        frame.render_widget(ratatui::widgets::Clear, rect);
+        let spin = glyph::SPINNER[((elapsed * 12.0) as usize) % glyph::SPINNER.len()];
+        let lines = vec![
+            Line::from(vec![
+                Span::styled(format!("{spin} "), Style::default().fg(theme::bright())),
+                Span::styled(
+                    title.to_uppercase(),
+                    Style::default()
+                        .fg(ore::diamond())
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ]),
+            Line::from(Span::styled(
+                "Claude is reading its analytics and its pages — about a minute",
+                Style::default().fg(theme::fg()),
+            )),
+            Line::from(""),
+            Line::from(vec![
+                Span::styled(
+                    format!("{:.0}s", elapsed.floor()),
+                    Style::default().fg(ore::xp()).add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("  ·  ", Style::default().fg(ore::netherite())),
+                Span::styled(
+                    "[esc]",
+                    Style::default()
+                        .fg(ore::gold())
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled("stay on this site", Style::default().fg(ore::stone())),
+            ]),
+        ];
+        frame.render_widget(
+            Paragraph::new(lines).alignment(Alignment::Center).block(
+                crate::ui::framed("AUDITING THE NEXT SITE", "", theme::accent())
+                    .style(Style::default().bg(theme::bg_lift()))
+                    .padding(ratatui::widgets::Padding::top(1)),
+            ),
+            rect,
+        );
+    }
 }
 
 fn score_color(score: f64, max: f64) -> Color {
