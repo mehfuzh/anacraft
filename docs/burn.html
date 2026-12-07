@@ -11,24 +11,46 @@
 <meta property="og:url" content="https://anacraft.dev/burn.html">
 <meta property="og:title" content="Badge — anacraft">
 <meta property="og:description" content="The craft badge shows how many other sites link to yours, counted from your GA4 property over a rolling thirty days and served in any anacraft palette. Free, no subscription, one line of HTML.">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-  @font-face {
-    font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400;
-    font-display: block; src: url('fonts/JetBrainsMono-Regular.woff2') format('woff2');
-  }
-  :root {
-    --ground: #060a09; --ink: #09100d; --panel: #0d1512;
-    --line: rgba(193,196,151,.11); --line-2: rgba(193,196,151,.20);
-    --fg: #c1c497; --white: #eef1dc; --dim: #6c7f73;
-    --jade: #2dd5b7; --jade-deep: #509475; --gold: #ffe16b; --coral: #ff5345;
-    --on-accent: #09100d;
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2dd77504">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal;
+      font-weight: 400;
+      font-display: block;
+      src: url('fonts/JetBrainsMono-Regular.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'JetBrains Mono';
+      font-style: normal;
+      font-weight: 700;
+      font-display: block;
+      src: url('fonts/JetBrainsMono-Bold.woff2') format('woff2');
+    }
+
+    :root {
+      --ground: #060a09;
+      --ink: #09100d;
+      --panel: #0d1512;
+      --line: rgba(193, 196, 151, .11);
+      --line-2: rgba(193, 196, 151, .20);
+      --fg: #c1c497;
+      --white: #eef1dc;
+      --dim: #6c7f73;
+      --jade: #2dd5b7;
+      --jade-deep: #509475;
+      --gold: #ffe16b;
+      --coral: #ff5345;
+      --on-accent: #09100d;
     --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-  /* palettes:start */
+    }
+    /* palettes:start */
   html[data-pal="catppuccin"] {
     --ground: #11111b;
     --ink: #1e1e2e;
@@ -119,19 +141,45 @@
     --coral: #f7768e;
     --on-accent: #161823;
   }
-  /* palettes:end */
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
-  body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background: var(--ground); color: var(--fg); line-height: 1.7;
-    -webkit-font-smoothing: antialiased; overflow-x: hidden;
-  }
-  a { color: inherit; text-decoration: none; }
-  ::selection { background: var(--jade); color: #04120e; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+    /* palettes:end */
 
-  /* nav:start */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 24px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--ground);
+      color: var(--fg);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    ::selection {
+      background: var(--jade);
+      color: #04120e;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* nav:start */
   nav {
     /* Not pinned: the nav is the top of the page, not a bar laid over it, so it
        scrolls away with everything else and takes the ground it sits on. */
@@ -166,57 +214,470 @@
   }
   /* nav:end */
 
-  /* ── document ──────────────────────────────────────── */
-  .doc { max-width: 760px; margin: 0 auto; padding: 72px 28px 96px; }
-  .eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .16em;
-             text-transform: uppercase; color: var(--jade); margin-bottom: 18px; }
-  h1 { font-family: 'Archivo', sans-serif; font-weight: 900; font-size: clamp(34px, 6vw, 50px);
-       line-height: 1.05; letter-spacing: -.035em; color: var(--white); margin-bottom: 14px; }
-  .stamp { font-family: var(--mono); font-size: 12.5px; color: var(--dim); margin-bottom: 40px; }
-  h2 { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 21px;
-       letter-spacing: -.02em; color: var(--white); margin: 52px 0 14px; }
-  h2 .n { color: var(--jade-deep); font-family: var(--mono); font-size: 15px;
-          font-weight: 400; margin-right: 10px; }
-  h3 { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 15.5px;
-       color: var(--white); margin: 28px 0 8px; }
-  p { margin-bottom: 15px; font-size: 15.5px; }
-  ul { margin: 0 0 15px 0; padding-left: 22px; }
-  li { margin-bottom: 8px; font-size: 15.5px; }
-  li::marker { color: var(--jade-deep); }
-  b, strong { color: var(--white); font-weight: 600; }
-  code { font-family: var(--mono); font-size: .88em; color: var(--jade);
-         background: var(--panel); border: 1px solid var(--line);
-         padding: 1.5px 5px; white-space: nowrap; }
-  .doc a:not(.brand) { color: var(--jade); border-bottom: 1px solid rgba(45,213,183,.3);
-                       border-bottom-color: color-mix(in srgb, var(--jade) 30%, transparent); }
-  .doc a:not(.brand):hover { border-bottom-color: var(--jade); }
+    /* ── hero ──────────────────────────────────────────── */
+    .hero {
+      padding: 100px 0 56px;
+      position: relative;
+    }
 
-  .tldr { border: 1px solid var(--line-2); border-left: 3px solid var(--jade);
-          background: var(--panel); padding: 22px 24px; margin-bottom: 8px; }
-  .tldr p:last-child { margin-bottom: 0; }
-  .tldr .h { font-family: var(--mono); font-size: 11.5px; letter-spacing: .14em;
-             text-transform: uppercase; color: var(--jade); margin-bottom: 10px; }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: -20% -10% 40%;
+      background: radial-gradient(60% 55% at 22% 30%, rgba(45, 213, 183, .10), transparent 70%);
+      background: radial-gradient(60% 55% at 22% 30%, color-mix(in srgb, var(--jade) 10%, transparent), transparent 70%);
+      pointer-events: none;
+    }
 
-  .tbl { width: 100%; border-collapse: collapse; margin-bottom: 18px;
-         font-size: 13.5px; display: block; overflow-x: auto; }
-  .tbl th, .tbl td { text-align: left; padding: 9px 12px;
-                     border-bottom: 1px solid var(--line); vertical-align: top; }
-  .tbl th { font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
-            text-transform: uppercase; color: var(--dim); font-weight: 400;
-            border-bottom-color: var(--line-2); }
-  .tbl td:first-child { font-family: var(--mono); color: var(--jade); white-space: nowrap; }
+    .hero-in {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      gap: 0;
+    }
 
-  /* the legal pages never needed a code block; this guide does */
-  pre.code { font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
-             background: var(--panel); border: 1px solid var(--line);
-             border-left: 3px solid var(--jade-deep);
-             padding: 16px 18px; margin: 0 0 18px; overflow-x: auto; color: var(--fg); }
-  pre.code .d { color: var(--dim); }
-  pre.code .k { color: var(--jade); }
-  .step { font-size: 15.5px; margin: 0 0 14px; padding-left: 16px;
-          border-left: 2px solid var(--line-2); }
+    .hero-say {
+      max-width: 860px;
+    }
 
-  /* footer:start */
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--jade);
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 900;
+      font-size: clamp(34px, 7.4vw, 72px);
+      line-height: .95;
+      letter-spacing: -.045em;
+      color: var(--white);
+      max-width: 18ch;
+    }
+
+    h1 em {
+      font-style: normal;
+      color: var(--jade);
+    }
+
+    .lede {
+      margin-top: 26px;
+      max-width: 56ch;
+      font-size: 17px;
+      color: var(--dim);
+    }
+
+    .lede b {
+      color: var(--fg);
+      font-weight: 500;
+    }
+
+    .cta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin-top: 38px;
+    }
+
+    .install {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      max-width: 100%;
+      text-align: left;
+      flex-wrap: wrap;
+      row-gap: 4px;
+      background: var(--ink);
+      border: 1px solid var(--line-2);
+      border-radius: 0;
+      padding: 13px 16px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      transition: border-color .15s, background .15s;
+    }
+
+    .install:hover {
+      border-color: var(--jade);
+      background: #0b1512;
+    }
+
+    .install .p {
+      color: var(--jade-deep);
+    }
+
+    .install .c {
+      color: var(--white);
+      overflow-wrap: anywhere;
+    }
+
+    .install .copy {
+      display: inline-flex;
+      align-items: center;
+      color: var(--dim);
+      border-left: 1px solid var(--line-2);
+      padding-left: 12px;
+    }
+
+    .install .copy svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: square;
+    }
+
+    .install .copy .tick {
+      display: none;
+    }
+
+    .install:hover .copy {
+      color: var(--jade);
+    }
+
+    .install.done .copy {
+      color: var(--jade);
+    }
+
+    .install.done .copy .sheet {
+      display: none;
+    }
+
+    .install.done .copy .tick {
+      display: block;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: none;
+      color: var(--jade);
+      font-family: 'Archivo', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -.01em;
+      border: 1px solid var(--jade);
+      border-radius: 0;
+      padding: 13px 24px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+
+    .btn:hover {
+      background: rgba(45, 213, 183, .08);
+      background: color-mix(in srgb, var(--jade) 8%, transparent);
+    }
+
+    .btn.fill {
+      background: var(--jade);
+      color: var(--on-accent);
+    }
+
+    .btn.fill:hover {
+      background: color-mix(in srgb, var(--jade) 86%, var(--white));
+    }
+
+    /* ── sections ──────────────────────────────────────── */
+    section {
+      padding: 84px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .sec-label {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--jade-deep);
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 900;
+      font-size: clamp(26px, 4vw, 46px);
+      line-height: 1.04;
+      letter-spacing: -.035em;
+      color: var(--white);
+      max-width: 20ch;
+    }
+
+    .sec-sub {
+      margin-top: 16px;
+      max-width: 56ch;
+      font-size: 15.5px;
+      color: var(--dim);
+    }
+
+    /* step flow */
+    .steps {
+      margin-top: 52px;
+      border-top: 1px solid var(--line);
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 24px;
+      align-items: start;
+      padding: 28px 6px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .step-n {
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--jade);
+      line-height: 1;
+    }
+
+    .step h3 {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 700;
+      font-size: 20px;
+      letter-spacing: -.02em;
+      color: var(--white);
+    }
+
+    .step p {
+      margin-top: 8px;
+      font-size: 15px;
+      color: var(--dim);
+      max-width: 52ch;
+    }
+
+    .step code {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--jade);
+      background: var(--ink);
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+    }
+
+    @media (max-width: 600px) {
+      .step {
+        grid-template-columns: 40px 1fr;
+        gap: 16px;
+      }
+
+      .step-n {
+        font-size: 22px;
+      }
+    }
+
+    /* code block */
+    .code {
+      background: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 0;
+      padding: 22px 24px;
+      overflow-x: auto;
+      /* The blocks are written a line per line, so keep the line breaks. It
+         has to be `pre-line` rather than `pre`: the markup is indented to sit
+         in the page, and `pre` would print that indentation. */
+      white-space: pre-line;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 2.05;
+      margin-top: 24px;
+    }
+
+    .code .c {
+      color: var(--jade-deep);
+    }
+
+    .code .d {
+      color: var(--dim);
+    }
+
+    .code .w {
+      color: var(--white);
+    }
+
+    /* two-up */
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 56px;
+      margin-top: 44px;
+    }
+
+    @media (max-width: 820px) {
+      .two {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+    }
+
+    /* feature grid */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      margin-top: 48px;
+    }
+
+    .feat {
+      border: 1px solid var(--line);
+      padding: 28px 24px;
+      background: var(--panel);
+      transition: border-color .18s;
+    }
+
+    .feat:hover {
+      border-color: var(--jade);
+    }
+
+    .feat-icon {
+      font-size: 28px;
+      margin-bottom: 16px;
+    }
+
+    .feat h3 {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--white);
+      margin-bottom: 10px;
+    }
+
+    .feat p {
+      font-size: 14.5px;
+      color: var(--dim);
+    }
+
+    /* mcp diagram */
+    .mcp-diagram {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 20px;
+      margin: 48px 0 0;
+      flex-wrap: wrap;
+      width: min(100%, 760px);
+    }
+
+    .mcp-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 24px 28px;
+      text-align: center;
+      width: 180px;
+      min-width: 180px;
+      flex: 0 0 180px;
+      max-width: 180px;
+    }
+
+    .mcp-box .icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+    }
+
+    .mcp-box .icon svg,
+    .mcp-box .icon img {
+      width: 34px;
+      height: 34px;
+      display: block;
+      margin: 0 auto 12px;
+    }
+
+    .mcp-box .name {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--white);
+    }
+
+    .mcp-box .desc {
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 4px;
+    }
+
+    .mcp-arrow {
+      font-family: var(--mono);
+      font-size: 22px;
+      color: var(--jade);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mcp-arrow span {
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+    }
+
+    /* the page `craft serve` opens, as it looks */
+    .shot {
+      display: block;
+      width: 100%;
+      max-width: 560px;
+      height: auto;
+      margin-top: 24px;
+      border: 1px solid var(--line-2);
+    }
+
+    /* callout box */
+    .callout {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--jade);
+      padding: 24px 28px;
+      margin-top: 32px;
+    }
+
+    .callout h4 {
+      font-family: 'Archivo', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--white);
+      margin-bottom: 8px;
+    }
+
+    .callout p {
+      font-size: 14.5px;
+      color: var(--dim);
+    }
+
+    .callout code {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--jade);
+      background: var(--ink);
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+    }
+
+    /* closing cta */
+    .close {
+      text-align: center;
+      padding: 110px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .close h2 {
+      margin: 0 auto;
+      max-width: 18ch;
+    }
+
+    .close .cta {
+      justify-content: center;
+    }
+
+    /* footer:start */
   footer {
     border-top: 1px solid var(--line); padding: 34px 0;
     display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
@@ -266,23 +727,204 @@
   @media (prefers-reduced-motion: reduce) { .heart { animation: none; } }
   /* footer:end */
 
-  @media (max-width: 560px) {
-    .wrap { padding: 0 18px; }
-    .doc { padding: 48px 18px 72px; }
-    footer .r { margin-left: 0; flex-wrap: wrap; }
-  }
 
-  /* burn:start — the badge gallery, and nothing else uses these */
-  .chips { display: flex; flex-wrap: wrap; gap: 14px; margin: 26px 0 8px; align-items: center; }
-  .chip { display: block; }
-  .chip svg { display: block; }
-  .chip-name {
-    font-family: var(--mono); font-size: 10.5px; color: var(--dim);
-    text-transform: lowercase; letter-spacing: .04em; margin-top: 6px;
-  }
-  .chip-cell { display: flex; flex-direction: column; align-items: flex-start; }
-  /* burn:end */
-</style>
+    @media (max-width: 560px) {
+      .wrap {
+        padding: 0 18px;
+      }
+
+      .hero {
+        padding: 64px 0 40px;
+      }
+
+      section {
+        padding: 60px 0;
+      }
+
+      .close {
+        padding: 76px 0;
+      }
+
+      .install {
+        font-size: 12px;
+        padding: 12px 14px;
+        gap: 10px;
+      }
+
+      .code {
+        font-size: 11.5px;
+        padding: 18px 16px;
+      }
+
+      footer .r {
+        margin-left: 0;
+        flex-wrap: wrap;
+      }
+    }
+    /* ── the prompt ────────────────────────────────────── */
+    /* The agent picker: the homepage's palette tabs, the same buttons. */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 40px;
+    }
+
+    .tabs button {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--dim);
+      background: none;
+      border: 1px solid var(--line);
+      border-radius: 0;
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .tabs button:hover {
+      border-color: var(--line-2);
+      color: var(--fg);
+    }
+
+    .tabs button[aria-selected="true"] {
+      color: var(--white);
+      border-color: var(--jade);
+      background: rgba(45, 213, 183, .07);
+      background: color-mix(in srgb, var(--jade) 7%, transparent);
+    }
+
+    .mid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 20px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    .mid input {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--gold);
+      background: var(--ink);
+      border: 1px solid var(--line-2);
+      border-radius: 0;
+      padding: 8px 12px;
+      width: 18ch;
+      text-transform: uppercase;
+    }
+
+    .mid input:focus {
+      outline: none;
+      border-color: var(--jade);
+    }
+
+    .mid a {
+      color: var(--jade);
+    }
+
+    /* The prompt is copied as it reads, so it wraps rather than scrolls and
+       keeps every line break the agent will see. */
+    .code.prompt {
+      white-space: pre-wrap;
+      font-variant-ligatures: none;
+      line-height: 1.75;
+      color: var(--white);
+      max-height: 520px;
+      overflow-y: auto;
+      margin-top: 16px;
+    }
+
+    .copy-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .copy-row .note {
+      font-size: 14px;
+      color: var(--dim);
+      max-width: 62ch;
+    }
+
+    .copy-row .note code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--jade);
+    }
+
+    .sec-sub code {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--jade);
+    }
+
+    /* page-specific additions to the agents page's language */
+    pre.code { white-space: pre; line-height: 1.8; }
+    .code .k { color: var(--jade); }
+    .tbl { width: 100%; border-collapse: collapse; margin-top: 36px; font-size: 14px; }
+    .tbl th { font-family: var(--mono); font-size: 11px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase;
+              color: var(--jade-deep); text-align: left; padding: 0 16px 10px 0; border-bottom: 1px solid var(--line-2); }
+    .tbl td { padding: 13px 16px 13px 0; border-bottom: 1px solid var(--line); color: var(--dim); vertical-align: top; }
+    .tbl td:first-child { font-family: var(--mono); font-size: 12.5px; color: var(--jade); white-space: nowrap; }
+    .tbl b { color: var(--fg); font-weight: 500; }
+    .tbl a { color: var(--jade); }
+    .sec-sub code, .tbl code, .note code, .feat code, .callout code, .faq code, .prose code, .plan code {
+      font-family: var(--mono); font-size: 12.5px; color: var(--jade);
+      background: var(--ink); padding: 1px 5px; border: 1px solid var(--line); }
+    .sec-sub a, .prose a, .note a, .callout a { color: var(--jade); }
+    .prose { max-width: 64ch; margin-top: 18px; }
+    .prose p { font-size: 15.5px; color: var(--dim); margin-top: 14px; }
+    .prose b { color: var(--fg); font-weight: 500; }
+    .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 44px; }
+    @media (max-width: 820px) { .notes { grid-template-columns: 1fr; } }
+    .note { border: 1px solid var(--line); background: var(--panel); padding: 26px 26px; }
+    .note h3 { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 18px; color: var(--white); margin-bottom: 10px; }
+    .note p { font-size: 14.5px; color: var(--dim); margin-top: 10px; }
+    .note .code { margin-top: 14px; }
+    .faq { margin-top: 36px; max-width: 760px; border-top: 1px solid var(--line); }
+    .faq details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+    .faq summary { cursor: pointer; list-style: none; font-family: 'Archivo', sans-serif; font-weight: 700;
+                   font-size: 17px; color: var(--white); display: flex; justify-content: space-between; gap: 16px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: '+'; font-family: var(--mono); color: var(--jade); }
+    .faq details[open] summary::after { content: '−'; }
+    .faq p { margin-top: 10px; font-size: 15px; color: var(--dim); }
+
+    .alerts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 44px; }
+    @media (max-width: 820px) { .alerts3 { grid-template-columns: 1fr; } }
+    .fire { border: 1px solid var(--line); background: var(--panel); padding: 24px 22px; }
+    .fire .tag { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    .fire.drop .tag { color: var(--coral); }
+    .fire.silence .tag { color: var(--gold); }
+    .fire.spike .tag { color: var(--jade); }
+    .fire h3 { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 18px; color: var(--white); margin: 10px 0 8px; }
+    .fire p { font-size: 14px; color: var(--dim); }
+    .fire .eg { margin-top: 14px; font-family: var(--mono); font-size: 12.5px; color: var(--fg);
+                background: var(--ink); border: 1px solid var(--line); padding: 10px 12px; }
+    .fire.drop .eg b { color: var(--coral); font-weight: 400; }
+    .fire.silence .eg b { color: var(--gold); font-weight: 400; }
+    .fire.spike .eg b { color: var(--jade); font-weight: 400; }
+    .tbl.narrow { max-width: 620px; }
+    .badge-hero { margin-top: 34px; display: inline-flex; align-items: center; gap: 18px;
+                  border: 1px solid var(--line-2); background: var(--panel); padding: 18px 22px; }
+    .badge-hero svg { display: block; transform: scale(1.6); transform-origin: left center; margin-right: 56px; }
+    .badge-hero span { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+    .chips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 40px; }
+    .chip-cell { display: flex; flex-direction: column; align-items: center; gap: 10px;
+                 border: 1px solid var(--line); background: var(--panel); padding: 18px 18px 14px; }
+    .chip svg { display: block; }
+    .chip-name { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+    .story { max-width: 64ch; }
+    .story h3 { font-family: 'Archivo', sans-serif; font-weight: 700; font-size: 20px; color: var(--white); margin-top: 34px; }
+    .story p { font-size: 15.5px; color: var(--dim); margin-top: 14px; }
+    .story b { color: var(--fg); font-weight: 500; }
+  </style>
 <!-- palette-restore:start -->
 <script>
   (function () {
@@ -293,10 +935,12 @@
   })();
 </script>
 <!-- palette-restore:end -->
-<script src="/analytics.js?v=60a6dc6e"></script>
+  <script src="/analytics.js?v=60a6dc6e"></script>
 </head>
+
 <body>
-<!-- nav:start -->
+
+  <!-- nav:start -->
 <nav>
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
@@ -313,25 +957,34 @@
 </nav>
 <!-- nav:end -->
 
-<main class="doc">
+  <header class="hero">
+    <div class="wrap hero-in">
+      <div class="hero-say">
+        <div class="eyebrow">craft burn · free, no subscription</div>
+        <h1>Show who links to you. <em>Honestly.</em></h1>
+        <p class="lede">
+          A small badge for your own site, showing <b>how many other sites link to it</b>.
+          One command mints it, one line of HTML wears it, and the number keeps itself
+          current — counted on your machine from your own Google Analytics.
+        </p>
+        <div class="badge-hero"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#111c18"/><rect width="24" height="20" rx="3" fill="#3a5247" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#3a5247" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2dd5b7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2dd5b7" font-weight="700">12</tspan><tspan fill="#c1c497"> sites</tspan></text></g></svg><span>12 sites linked here in the last 30 days</span></div>
+        <div class="cta">
+          <a href="#mint" class="btn fill">Mint yours ↓</a>
+          <a href="#counts" class="btn">What it counts →</a>
+        </div>
+      </div>
+    </div>
+  </header>
 
-<div class="eyebrow">Guide</div>
-<h1>Badge</h1>
-<div class="stamp">craft burn · free, no subscription</div>
-
-<div class="tldr">
-  <div class="h">What it is</div>
-  <p>A small image for your own site, showing <b>how many other sites link to it</b>. One command
-  mints it, one line of HTML wears it, and the number is served — so it stays current without you
-  touching the page again.</p>
-  <p style="margin-top:18px"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#111c18"/><rect width="24" height="20" rx="3" fill="#3a5247" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#3a5247" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2dd5b7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2dd5b7" font-weight="700">12</tspan><tspan fill="#c1c497"> sites</tspan></text></g></svg></p>
-</div>
-
-<h2><span class="n">01</span>Mint it</h2>
-<p><code>craft burn</code> counts the referring domains on the property you already have selected and
-prints the HTML to paste. Nothing to sign up for beyond the Google account <code>craft login</code>
-already uses.</p>
-<pre class="code"><span class="k">$</span> craft burn
+  <section id="mint">
+    <div class="wrap">
+      <div class="sec-label">Mint it</div>
+      <h2>One command. One line of HTML.</h2>
+      <p class="sec-sub">
+        <code>craft burn</code> counts the referring domains on the property you have selected and prints
+        the HTML to paste. Nothing to sign up for beyond the Google account <code>craft login</code> uses.
+      </p>
+      <div style="max-width:860px;margin-top:28px"><pre class="code"><span class="k">$</span> craft burn
 
   <span class="d">⛏ counting the sites that link to anacraft.dev over the last 30 days…</span>
 
@@ -341,15 +994,19 @@ already uses.</p>
 
   &lt;a href="https://anacraft.dev/burn.html"&gt;
     &lt;img src="…/functions/v1/burn/<span class="k">&lt;id&gt;</span>.svg" alt="12 sites link to anacraft.dev" height="20"&gt;
-  &lt;/a&gt;</pre>
+  &lt;/a&gt;</pre></div>
+    </div>
+  </section>
 
-<h2><span class="n">02</span>Pick a palette</h2>
-<p>The badge wears the dashboard's own themes. <code>--theme</code> takes any of them, and the colours
-are resolved when the badge is minted rather than when it is served — so a palette added to the binary
-works the day it ships. A badge then keeps the palette it was minted in until you pass
-<code>--theme</code> again: trying a theme in the dashboard for an evening does not restyle the pill
-on your homepage.</p>
-<div class="chips">
+  <section id="palettes">
+    <div class="wrap">
+      <div class="sec-label">Palettes</div>
+      <h2>Wears the dashboard's themes.</h2>
+      <p class="sec-sub">
+        <code>--theme</code> takes any of them. The colours are fixed when the badge is minted, so trying a
+        theme in the dashboard for an evening does not restyle the pill on your homepage.
+      </p>
+      <div class="chips"><div class="chips">
   <div class="chip-cell"><span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#111c18"/><rect width="24" height="20" rx="3" fill="#3a5247" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#3a5247" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2dd5b7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2dd5b7" font-weight="700">12</tspan><tspan fill="#c1c497"> sites</tspan></text></g></svg></span><span class="chip-name">osaka-jade</span></div>
   <div class="chip-cell"><span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#002b36"/><rect width="24" height="20" rx="3" fill="#586e75" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#586e75" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2aa198" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2aa198" font-weight="700">12</tspan><tspan fill="#839496"> sites</tspan></text></g></svg></span><span class="chip-name">solarized-dark</span></div>
   <div class="chip-cell"><span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#1a1b26"/><rect width="24" height="20" rx="3" fill="#393f51" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#393f51" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#7aa2f7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#7aa2f7" font-weight="700">12</tspan><tspan fill="#c0caf5"> sites</tspan></text></g></svg></span><span class="chip-name">tokyo-night</span></div>
@@ -358,18 +1015,38 @@ on your homepage.</p>
   <div class="chip-cell"><span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#fdf6e3"/><rect width="24" height="20" rx="3" fill="#93a1a1" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#93a1a1" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2aa198" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2aa198" font-weight="700">12</tspan><tspan fill="#657b83"> sites</tspan></text></g></svg></span><span class="chip-name">solarized-light</span></div>
   <div class="chip-cell"><span class="chip"><svg xmlns="http://www.w3.org/2000/svg" width="93" height="20" viewBox="0 0 93 20" role="img" aria-label="12 sites"><title>12 sites</title><rect width="93" height="20" rx="3" fill="#fafbfe"/><rect width="24" height="20" rx="3" fill="#c8cfda" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#c8cfda" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#0969da" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#0969da" font-weight="700">12</tspan><tspan fill="#242938"> sites</tspan></text></g></svg></span><span class="chip-name">catppuccin-latte</span></div>
 </div>
-<pre class="code"><span class="k">$</span> craft burn --theme tokyo-night</pre>
+      <pre class="code" style="max-width:520px;margin-top:24px"><span class="k">$</span> craft burn --theme tokyo-night</pre>
+    </div>
+  </section>
 
-<h2><span class="n">03</span>What the number counts</h2>
-<p><b>Distinct referring domains over the last thirty days.</b> A visit counts when somebody arrived by
-following a link from another site — GA4's <code>referral</code> medium. Search engines, ad campaigns
-and people typing your address in are all traffic, and none of them is a site linking to you, so none
-of them is counted.</p>
-<p>One site counts once, however GA spelled it: <code>News.YCombinator.com</code>,
-<code>news.ycombinator.com</code> and <code>news.ycombinator.com/item</code> are one link, not three.</p>
+  <section id="counts">
+    <div class="wrap">
+      <div class="sec-label">The number</div>
+      <h2>Sites that link to you. Nothing else.</h2>
+      <div class="notes">
+        <div class="note"><h3>Distinct referring domains, thirty days</h3>
+          <p>A visit counts when somebody followed a link from another site — GA4's <code>referral</code> medium.
+          Search, ads and people typing your address are traffic, but none of them is a site linking to you.</p></div>
+        <div class="note"><h3>One site counts once</h3>
+          <p>However GA spelled it: <code>News.YCombinator.com</code>, <code>news.ycombinator.com</code> and
+          <code>news.ycombinator.com/item</code> are one link, not three.</p></div>
+        <div class="note"><h3>It keeps itself current</h3>
+          <p>Mint it once. <code>craft dash</code>, <code>craft watch</code> and <code>craft mcp</code> recount and
+          republish in the background, about twice a day. A laptop shut for a fortnight shows a fortnight-old
+          count, not a zero — and on a server, <code>craft watch</code> keeps it going.</p></div>
+        <div class="note"><h3>If the badge is blank</h3>
+          <p>An unknown id renders as a plain <code>anacraft</code> pill, never a broken image. A count of
+          <code>0</code> is a real answer: nothing linked in thirty days — the number most worth watching change.</p></div>
+      </div>
+    </div>
+  </section>
 
-<h2><span class="n">04</span>A chiclet, and what became of it</h2>
-<p>If you kept a blog in 2007, you had one of these. FeedBurner's counter — everybody called it the
+  <section id="chiclet">
+    <div class="wrap">
+      <div class="sec-label">A chiclet, and what became of it</div>
+      <h2>Boring on purpose.</h2>
+      <div class="story">
+        <p>If you kept a blog in 2007, you had one of these. FeedBurner's counter — everybody called it the
 chiclet — was a small orange button in the sidebar with a number on it, and the number was how many
 people subscribed to your feed. Sidebars were full of them, stacked with the Creative Commons badge and
 the Technorati rank and a button that said this site was best viewed in Firefox.</p>
@@ -403,49 +1080,42 @@ which is the one failure mode a badge cannot survive.</p>
 <p>Thirty days of distinct referring domains moves slowly by construction. The badge serves the last
 count rather than computing one per request, so it cannot flicker between two answers on two reloads
 either. For a number sitting on somebody's homepage, boring is the highest compliment available.</p>
+      </div>
+    </div>
+  </section>
 
-<h2><span class="n">05</span>Keeping it current</h2>
-<p><b>Mint it once.</b> After that the number keeps itself up to date: <code>craft dash</code>,
-<code>craft watch</code> and <code>craft mcp</code> recount the referring domains and republish
-while they run, in the background, for the property you are on. Leave any of them up and it goes on
-republishing — about twice a day, which is as often as a thirty-day window is worth counting.</p>
-<p>So you never re-run the command and you never touch the page. The badge is an image served from
-the number last published, and it picks up a new count on its next load.</p>
-<p>The recount happens on your machine rather than ours, and that is the whole design: the number is
-read with your own credentials and published as one integer, against an id that names nothing.
-anacraft has no standing access to your Analytics — a schedule running on our side would need
-exactly that, so there isn't one.</p>
-<p>Which does mean the number moves when you use anacraft. A laptop that stays shut for a fortnight
-leaves the badge showing a fortnight-old count rather than a zero, and it catches up the next time
-you open the dashboard. On a server, <code>craft watch</code> keeps it current on its own; cron
-still works too, for a machine that runs neither:</p>
-<pre class="code"><span class="d"># weekly is plenty for a 30-day window</span>
-0 7 * * 1  craft burn</pre>
+  <section id="cost">
+    <div class="wrap">
+      <div class="sec-label">The trade</div>
+      <h2>Free, and straight about it.</h2>
+      <div class="notes">
+        <div class="note"><h3>What it costs you</h3>
+          <p>Nothing, and it is not part of the <a href="/pricing.html">subscription</a>. A badge exists to be
+          seen by people who have never heard of anacraft — charging to put our name on your site would be
+          charging in the wrong direction.</p></div>
+        <div class="note"><h3>What reaches us</h3>
+          <p>The badge is an image served from our endpoint, so loading it reaches us the way any hosted image
+          reaches its host. No cookie, no script, and the row behind it holds a number and four colours. Your
+          Analytics stays on your machine: what leaves it is one integer. If that is not a trade you want, do not
+          wear the badge — nothing else in anacraft does this.</p></div>
+      </div>
+    </div>
+  </section>
 
-<h2><span class="n">06</span>What it costs you, and what it costs us</h2>
-<p>Nothing, and it is not part of the <a href="/pricing.html">subscription</a>. A badge exists to be seen
-by people who have never heard of anacraft — charging for the privilege of putting our name on your
-site would be charging in the wrong direction.</p>
-<p>Being straight about the one trade: the badge is an image served from our endpoint, so loading it
-reaches us the way loading any hosted image reaches its host. We set no cookie, the badge carries no
-script, and the row behind it holds a number and four colours — but your visitors' requests do arrive
-here, and a badge that claimed otherwise would be lying about how images work. If that is not a trade
-you want, do not wear the badge: nothing else in anacraft does this.</p>
-<p>Your Analytics stays where it is. The counting happens on your machine, and what leaves it is one
-integer.</p>
+  <section class="close">
+    <div class="wrap">
+      <h2>Wear your number.</h2>
+      <p style="margin-top:16px;max-width:48ch;margin-left:auto;margin-right:auto;font-size:15.5px;color:var(--dim);">
+        Install craft, sign in, and mint the badge for your site in one command.
+      </p>
+      <div class="cta" style="margin-top:36px;justify-content:center;">
+        <a href="/#start" class="btn fill">Install anacraft →</a>
+        <a href="#mint" class="btn">Mint yours ↑</a>
+      </div>
+    </div>
+  </section>
 
-<h2><span class="n">07</span>If the badge is blank</h2>
-<p>An unknown id renders as a plain <code>anacraft</code> pill rather than a broken image or a zero —
-somebody else's page is not the place to display our errors. If you see that, the row is gone or the URL
-is wrong; <code>craft burn</code> prints the current one.</p>
-<p>A count of <code>0</code> is a real answer: nothing has linked to you in thirty days. It is also the
-number most worth watching change.</p>
-
-</main>
-
-
-<div class="wrap">
-<!-- footer:start -->
+  <!-- footer:start -->
 <footer>
   <div class="wrap" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;width:100%">
     <span class="by"><span class="tag">crafted</span> in San Francisco <svg class="heart" role="img" aria-label="love" viewBox="0 0 9 8" fill="var(--jade)" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="0" width="2" height="1"/><rect x="6" y="0" width="2" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="3" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="8" y="1" width="1" height="1"/><rect x="0" y="2" width="1" height="1"/><rect x="4" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="4" y="7" width="1" height="1"/></svg></span>
@@ -460,7 +1130,7 @@ number most worth watching change.</p>
   </div>
 </footer>
 <!-- footer:end -->
-</div>
 
 </body>
+
 </html>
