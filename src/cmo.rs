@@ -776,10 +776,11 @@ pub struct View {
     pub site: String,
     /// The property's name, as the dashboard shows it.
     pub title: String,
-    /// Which of the saved properties this is, and how many there are: Tab
-    /// walks them when there is more than one.
+    /// The saved properties, for the site list, and which of them this is.
+    pub sites: Vec<Site>,
     pub position: usize,
-    pub sites: usize,
+    /// When this audit was made, Unix seconds; `None` for the demo.
+    pub at: Option<u64>,
     pub days: u32,
     pub answer: Answer,
     pub agent: String,
@@ -794,9 +795,79 @@ pub struct View {
 pub enum Exit {
     Quit,
     Rerun,
-    /// Tab: the next saved property. Shift-Tab: the one before.
-    Next,
-    Prev,
+    /// A site chosen from the list, by its place in `View::sites`.
+    Pick(usize),
+}
+
+/// One saved property as the site list shows it.
+#[derive(Clone, Debug)]
+pub struct Site {
+    pub title: String,
+    /// The last audit's score and when it was made, if there is one.
+    pub last: Option<(u32, u64)>,
+}
+
+/// An audit kept on disk, so opening the site again shows it without spending
+/// credits. `r` replaces it.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Saved {
+    pub at: u64,
+    pub title: String,
+    pub site: String,
+    pub days: u32,
+    pub answer: Answer,
+}
+
+fn saved_path(property: &str) -> Option<std::path::PathBuf> {
+    // Only digits reach a file name: a property id is a number, and anything
+    // else is not one to be writing paths from.
+    if property.is_empty() || !property.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(
+        crate::config::home()
+            .ok()?
+            .join("cmo")
+            .join(format!("{property}.json")),
+    )
+}
+
+/// The last audit of a property, if one was kept.
+pub fn saved(property: &str) -> Option<Saved> {
+    let text = std::fs::read_to_string(saved_path(property)?).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// Keep an audit for next time. A failure to write costs only the shortcut.
+pub fn keep(property: &str, saved: &Saved) {
+    let Some(path) = saved_path(property) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if let Ok(text) = serde_json::to_string(saved) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// "just now", "5 minutes ago", "3 days ago".
+pub fn ago(at: u64) -> String {
+    let secs = now().saturating_sub(at);
+    let (n, unit) = match secs {
+        0..=59 => return "just now".into(),
+        60..=3599 => (secs / 60, "minute"),
+        3600..=86_399 => (secs / 3600, "hour"),
+        _ => (secs / 86_400, "day"),
+    };
+    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
 pub fn interactive() -> bool {
@@ -815,6 +886,8 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
         .take()
         .map(|message| (message, std::time::Instant::now()));
     let fixes = view.answer.report.fixes.len();
+    // The site list, when it is open: which row is picked.
+    let mut picker: Option<ListState> = None;
 
     let exit = loop {
         if toast
@@ -823,8 +896,12 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
         {
             toast = None;
         }
-        terminal
-            .draw(|frame| draw(frame, view, &mut list, toast.as_ref().map(|t| t.0.as_str())))?;
+        terminal.draw(|frame| {
+            draw(frame, view, &mut list, toast.as_ref().map(|t| t.0.as_str()));
+            if let Some(state) = picker.as_mut() {
+                draw_sites(frame, view, state);
+            }
+        })?;
 
         if !event::poll(Duration::from_millis(250))? {
             continue;
@@ -833,6 +910,24 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
             continue;
         };
         if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        if let Some(state) = picker.as_mut() {
+            let n = view.sites.len();
+            match key.code {
+                KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('s') => picker = None,
+                KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+                    state.select(state.selected().map(|i| (i + 1) % n));
+                }
+                KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => {
+                    state.select(state.selected().map(|i| (i + n - 1) % n));
+                }
+                KeyCode::Enter => match state.selected() {
+                    Some(i) if i != view.position => break Exit::Pick(i),
+                    _ => picker = None,
+                },
+                _ => {}
+            }
             continue;
         }
         match key.code {
@@ -880,8 +975,9 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                 }
             }
             KeyCode::Char('r') if !view.demo => break Exit::Rerun,
-            KeyCode::Tab if view.sites > 1 => break Exit::Next,
-            KeyCode::BackTab if view.sites > 1 => break Exit::Prev,
+            KeyCode::Char('s') | KeyCode::Tab if view.sites.len() > 1 => {
+                picker = Some(ListState::default().with_selected(Some(view.position)));
+            }
             // The dashboard's palette key, saved the same way: on the
             // property when it is a saved one, so the dashboard opens in it.
             KeyCode::Char('t') => {
@@ -899,6 +995,101 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
     };
 
     Ok(exit)
+}
+
+/// The site list over the audit: every saved property, its last score and
+/// when, or that it has not been audited and what one costs.
+fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
+    let area = frame.area();
+    let width = 72.min(area.width);
+    let height = (view.sites.len() as u16 + 4)
+        .min(area.height)
+        .max(5.min(area.height));
+    let rect = Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    frame.render_widget(ratatui::widgets::Clear, rect);
+    let name_cells = (width as usize).saturating_sub(36).max(12);
+    let items: Vec<ListItem> = view
+        .sites
+        .iter()
+        .enumerate()
+        .map(|(i, site)| {
+            let mut name: String = site.title.to_uppercase().chars().take(name_cells).collect();
+            while name.chars().count() < name_cells {
+                name.push(' ');
+            }
+            let mut spans = vec![Span::styled(
+                name,
+                Style::default()
+                    .fg(if i == view.position {
+                        theme::accent()
+                    } else {
+                        ore::diamond()
+                    })
+                    .add_modifier(Modifier::BOLD),
+            )];
+            match site.last {
+                Some((score, at)) => {
+                    spans.push(Span::styled(
+                        format!(" {score:>3}"),
+                        Style::default()
+                            .fg(score_color(score as f64, 100.0))
+                            .add_modifier(Modifier::BOLD),
+                    ));
+                    spans.push(Span::styled(
+                        format!(" / 100 · {}", ago(at)),
+                        Style::default().fg(ore::stone()),
+                    ));
+                }
+                None => spans.push(Span::styled(
+                    "   — not audited · about 4 credits",
+                    Style::default().fg(ore::stone()),
+                )),
+            }
+            ListItem::new(Line::from(spans))
+        })
+        .collect();
+    let title = format!("SITES · {}", view.sites.len());
+    let list = List::new(items)
+        .block(
+            crate::ui::framed(&title, "", theme::accent())
+                .style(Style::default().bg(theme::bg_lift()))
+                .title_bottom(Line::from(vec![
+                    Span::styled(
+                        " [↑↓]",
+                        Style::default()
+                            .fg(ore::gold())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("choose ", Style::default().fg(ore::stone())),
+                    Span::styled(
+                        "[enter]",
+                        Style::default()
+                            .fg(ore::gold())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("open ", Style::default().fg(ore::stone())),
+                    Span::styled(
+                        "[esc]",
+                        Style::default()
+                            .fg(ore::gold())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("back ", Style::default().fg(ore::stone())),
+                ]))
+                .padding(ratatui::widgets::Padding::new(1, 1, 1, 0)),
+        )
+        .highlight_style(
+            Style::default()
+                .bg(theme::bg())
+                .add_modifier(Modifier::BOLD),
+        )
+        .highlight_symbol("▶ ");
+    frame.render_stateful_widget(list, rect, state);
 }
 
 /// One frame of "auditing the next site": the audit being left stays behind a
@@ -1050,13 +1241,13 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!("· {host} · last {} days · {MODEL_LABEL} ", view.days),
+            format!("· {host} · last {} days ", view.days),
             Style::default().fg(ore::stone()),
         ),
     ];
-    if view.sites > 1 {
+    if let Some(at) = view.at {
         header.push(Span::styled(
-            format!("· site {} of {} ", view.position + 1, view.sites),
+            format!("· audited {} ", ago(at)),
             Style::default().fg(ore::stone()),
         ));
     }
@@ -1088,7 +1279,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     );
 
     // --- the score and the pillars -----------------------------------------
-    let panel = framed("SITE SCORE", "", ore::diamond());
+    let panel = framed(&format!("SITE SCORE · {MODEL_LABEL}"), "", ore::diamond());
     let inner = panel.inner(top);
     frame.render_widget(panel, top);
 
@@ -1291,11 +1482,11 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     spans.extend(slot("↑↓", "fix"));
     spans.extend(slot("c", "copy"));
     spans.extend(slot("a", "copy all"));
-    if view.sites > 1 {
-        spans.extend(slot("tab", "next site"));
+    if view.sites.len() > 1 {
+        spans.extend(slot("s", &format!("sites · {}", view.sites.len())));
     }
     if !view.demo {
-        spans.extend(slot("r", "re-run"));
+        spans.extend(slot("r", "refresh"));
     }
     spans.extend(slot("g", ""));
     spans.push(item(agent_label(&view.agent).to_string()));

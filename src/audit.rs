@@ -1748,8 +1748,9 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
             site: "https://contoso.example".into(),
             days,
             title: "Contoso Labs (demo)".into(),
+            sites: Vec::new(),
             position: 0,
-            sites: 1,
+            at: None,
             answer: crate::cmo::demo(),
             agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
             demo: true,
@@ -1810,6 +1811,17 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
         .unwrap_or_else(|| format!("property {id}"));
 
     let ga = Ga::new()?;
+
+    // A CMO audit kept from before opens as it was, spending nothing; `r`
+    // on the screen is what refreshes it.
+    if use_ai
+        && to_a_screen
+        && crate::cmo::interactive()
+        && crate::cmo::saved(&id).is_some_and(|kept| kept.days == days)
+    {
+        return cmo_screen(&ga, cfg, &id, days).await;
+    }
+
     let audit = examine(&ga, &id, &title, days).await?;
 
     if use_ai {
@@ -1926,28 +1938,36 @@ async fn cmo_audit(
         return Ok(Some(finish(audit, &[])));
     }
 
-    cmo_screen(ga, cfg, audit, facts, answer).await.map(Some)
+    crate::cmo::keep(
+        audit.property(),
+        &crate::cmo::Saved {
+            at: crate::cmo::now(),
+            title: audit.title().to_string(),
+            site: site_of(&facts, audit.title()),
+            days: audit.days(),
+            answer,
+        },
+    );
+    cmo_screen(ga, cfg, audit.property(), audit.days())
+        .await
+        .map(|()| Some(Ok(())))
 }
 
-/// One saved property's CMO audit, kept so Tab back to it spends nothing.
-struct Seen {
-    title: String,
-    site: String,
-    answer: crate::cmo::Answer,
+/// The site a CMO audit was about: the address it crawled, else the
+/// property's name.
+fn site_of(facts: &Value, title: &str) -> String {
+    facts["site"]
+        .as_str()
+        .map(String::from)
+        .unwrap_or_else(|| title.to_string())
 }
 
-/// The CMO audit on screen, with Tab walking the saved properties. Each one
-/// is audited the first time it is shown and kept for the rest of the run;
-/// `r` audits the one on screen again.
-async fn cmo_screen(
-    ga: &Ga,
-    cfg: &Config,
-    first: &Audit,
-    facts: Value,
-    answer: crate::cmo::Answer,
-) -> Result<Result<()>> {
+/// The CMO audit on screen, with `s` choosing among the saved properties.
+/// A site with a kept audit opens as it was; one without is audited in a box
+/// over the screen being left; `r` audits the one on screen again.
+async fn cmo_screen(ga: &Ga, cfg: &Config, start: &str, days: u32) -> Result<()> {
     let mut terminal = ratatui::init();
-    let result = cmo_sites(&mut terminal, ga, cfg, first, facts, answer).await;
+    let result = cmo_sites(&mut terminal, ga, cfg, start, days).await;
     ratatui::restore();
     result
 }
@@ -1956,52 +1976,34 @@ async fn cmo_sites(
     terminal: &mut ratatui::DefaultTerminal,
     ga: &Ga,
     cfg: &Config,
-    first: &Audit,
-    facts: Value,
-    answer: crate::cmo::Answer,
-) -> Result<Result<()>> {
+    start: &str,
+    days: u32,
+) -> Result<()> {
     let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
-    if !rotation.iter().any(|id| id == first.property()) {
-        rotation = vec![first.property().to_string()];
+    if !rotation.iter().any(|id| id == start) {
+        rotation.insert(0, start.to_string());
     }
-    let mut index = rotation
-        .iter()
-        .position(|id| id == first.property())
-        .unwrap_or(0);
-    let days = first.days();
-    let site_of = |facts: &Value, title: &str| {
-        facts["site"]
-            .as_str()
-            .map(String::from)
-            .unwrap_or_else(|| title.to_string())
+    let mut index = rotation.iter().position(|id| id == start).unwrap_or(0);
+    let name_of = |id: &str| {
+        cfg.find(id)
+            .map(|p| p.display())
+            .unwrap_or_else(|| format!("property {id}"))
     };
+    // Only an audit over the same window counts as already done.
+    let kept = |id: &str| crate::cmo::saved(id).filter(|kept| kept.days == days);
 
-    let mut seen: BTreeMap<String, Seen> = BTreeMap::new();
-    seen.insert(
-        first.property().to_string(),
-        Seen {
-            title: first.title().to_string(),
-            site: site_of(&facts, first.title()),
-            answer,
-        },
-    );
     let mut notice = None;
     let mut agent = cfg.agent.clone().unwrap_or_else(|| "claude".into());
     // The screen being left, drawn behind the loading box while the next site
     // is audited, and where Esc or a failure goes back to.
     let mut last: Option<(usize, crate::cmo::View)> = None;
-    // `r` audits the site on screen again; until that answer lands, the old
-    // one stays, so a failed re-run still has something to go back to.
     let mut refresh = false;
 
     loop {
         let id = rotation[index].clone();
-        if refresh || !seen.contains_key(&id) {
+        if refresh || kept(&id).is_none() {
             refresh = false;
-            let title = cfg
-                .find(&id)
-                .map(|p| p.display())
-                .unwrap_or_else(|| format!("property {id}"));
+            let title = name_of(&id);
             let fetch = async {
                 let audit = examine(ga, &id, &title, days).await?;
                 let facts = crate::cmo::gather(ga, &audit).await?;
@@ -2029,26 +2031,30 @@ async fn cmo_sites(
                 }
             };
             match fetched {
-                Some(Ok((facts, answer))) => {
-                    let site = site_of(&facts, &title);
-                    seen.insert(
-                        id.clone(),
-                        Seen {
-                            title: title.clone(),
-                            site,
-                            answer,
-                        },
-                    );
-                }
+                Some(Ok((facts, answer))) => crate::cmo::keep(
+                    &id,
+                    &crate::cmo::Saved {
+                        at: crate::cmo::now(),
+                        site: site_of(&facts, &title),
+                        title: title.clone(),
+                        days,
+                        answer,
+                    },
+                ),
                 // Esc, or a failure: back to the site that was on screen,
                 // saying why when there is a why.
                 failed => {
                     if let Some(Err(e)) = failed {
                         notice = Some(format!("{title}: {e}"));
                     }
-                    index = last.as_ref().map(|(at, _)| *at).unwrap_or(0);
-                    if !seen.contains_key(&rotation[index]) {
-                        return Ok(Ok(()));
+                    match &last {
+                        Some((at, _)) if kept(&rotation[*at]).is_some() => index = *at,
+                        _ => {
+                            if let Some(message) = notice {
+                                anyhow::bail!(message);
+                            }
+                            return Ok(());
+                        }
                     }
                     continue;
                 }
@@ -2062,14 +2068,22 @@ async fn cmo_sites(
         {
             crate::theme::select(&name);
         }
-        let shown = seen.get(&id).expect("audited above");
+        let shown = kept(&id).expect("audited above");
+        let sites = rotation
+            .iter()
+            .map(|id| crate::cmo::Site {
+                title: name_of(id),
+                last: kept(id).map(|k| (k.answer.report.score, k.at)),
+            })
+            .collect();
         let mut view = crate::cmo::View {
-            site: shown.site.clone(),
-            title: shown.title.clone(),
+            site: shown.site,
+            title: shown.title,
+            sites,
             position: index,
-            sites: rotation.len(),
+            at: Some(shown.at),
             days,
-            answer: shown.answer.clone(),
+            answer: shown.answer,
             agent: agent.clone(),
             demo: false,
             property: id.clone(),
@@ -2079,10 +2093,9 @@ async fn cmo_sites(
         agent = view.agent.clone();
         last = Some((index, view));
         match exit {
-            crate::cmo::Exit::Quit => return Ok(Ok(())),
+            crate::cmo::Exit::Quit => return Ok(()),
             crate::cmo::Exit::Rerun => refresh = true,
-            crate::cmo::Exit::Next => index = (index + 1) % rotation.len(),
-            crate::cmo::Exit::Prev => index = (index + rotation.len() - 1) % rotation.len(),
+            crate::cmo::Exit::Pick(i) => index = i.min(rotation.len() - 1),
         }
     }
 }

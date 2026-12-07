@@ -403,8 +403,9 @@ pages. Out of that comes one number and five pillars of twenty points each:</p>
 <p>Under the score, the fixes, ranked by impact and effort, each with why it matters for <i>this</i> site
 and the steps to do it. <code>c</code> copies the selected fix as a prompt for your AI agent and
 <code>a</code> copies all of them; <code>g</code> switches the agent the prompt is written for —
-Claude, Lovable, Base44, Cursor, Replit, v0, Bolt, or any other. <code>Tab</code> moves to your next
-saved site, <code>r</code> runs the audit again, <code>t</code> changes the palette.</p>
+Claude, Lovable, Base44, Cursor, Replit, v0, Bolt, or any other. <code>s</code> opens the list of your
+saved sites, each with its last score and when it ran; <code>r</code> refreshes the audit on screen,
+<code>t</code> changes the palette.</p>
 <pre class="code"><span class="d"># the CMO audit, on a screen</span>
 <span class="k">$</span> craft audit
 
@@ -417,8 +418,9 @@ saved site, <code>r</code> runs the audit again, <code>t</code> changes the pale
 <span class="d"># the CMO audit for a script, as json</span>
 <span class="k">$</span> craft audit --ai --format json</pre>
 <p>It runs on <b>credits</b>: the Anacrafter plan includes 150 a month, renewed on the 1st, and an
-audit typically takes about four — so dozens of audits a month, across every site you save. Going back
-to a site you already audited in the same run costs nothing. The first run asks before anything is sent to
+audit typically takes about four — so dozens of audits a month, across every site you save. Each site's
+last audit is kept on your machine, so opening it again — from the list, or with <code>craft audit</code>
+the next day — shows it as it was and costs nothing until you press <code>r</code>. The first run asks before anything is sent to
 Claude, and remembers the answer; what is sent, and that none of it is kept, is in the
 <a href="/privacy.html#cmo">privacy policy</a>.</p>
 
