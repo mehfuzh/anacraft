@@ -304,7 +304,7 @@ craft theme tokyo-night    # switch and persist
 craft --theme github dash  # one run only
 ```
 
-`osaka-jade` (default) · `solarized-dark` · `tokyo-night` · `catppuccin` ·
+`osaka-jade` · `solarized-dark` · `tokyo-night` · `catppuccin` (default) ·
 `github` · `solarized-light` · `catppuccin-latte`. Darks first, then the two
 lights, so the dashboard's `t` key crosses the brightness line once a lap
 rather than four times. The ore vocabulary

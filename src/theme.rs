@@ -198,7 +198,12 @@ pub const THEMES: [&Palette; 7] = [
     &LIGHT,
 ];
 
-static SELECTED: AtomicUsize = AtomicUsize::new(0);
+/// The palette in force until a config or `--theme` names another: Catppuccin
+/// Mocha. An index rather than a reordering of [`THEMES`], so `t` still steps
+/// through them in the order the docs list them.
+const DEFAULT: usize = 3;
+
+static SELECTED: AtomicUsize = AtomicUsize::new(DEFAULT);
 static BORING: AtomicBool = AtomicBool::new(false);
 
 /// Whether the dashboard is speaking plain GA4 rather than wearing a pack
@@ -547,4 +552,14 @@ pub fn ramp_of(p: &Palette, i: usize) -> Color {
         p.accent, p.gold, p.clay, p.lapis, p.coral, p.plum, p.moss, p.bright,
     ];
     ramp[i % ramp.len()]
+}
+
+#[cfg(test)]
+mod default_tests {
+    use super::*;
+
+    #[test]
+    fn catppuccin_is_the_default() {
+        assert_eq!(THEMES[DEFAULT].name, "catppuccin");
+    }
 }
