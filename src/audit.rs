@@ -1734,7 +1734,12 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     let days = opts.days.max(1);
 
     let to_a_screen = matches!(opts.format, Format::Panels);
-    let use_ai = !opts.fix && opts.ai.unwrap_or(to_a_screen && crate::cmo::interactive());
+    // By default the CMO audit runs for a person at a terminal who has said
+    // yes to it once; `--ai` is that yes for a script, `--no-ai` a no.
+    let use_ai = !opts.fix
+        && opts
+            .ai
+            .unwrap_or(to_a_screen && crate::cmo::interactive() && cfg.cmo_consent != Some(false));
 
     if opts.demo && use_ai && to_a_screen && crate::cmo::interactive() {
         // The CMO audit's shop window: a synthetic answer, no credits.
@@ -1794,6 +1799,7 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     }
 
     let id = cfg.resolve_property(property)?;
+    let use_ai = use_ai && (opts.ai == Some(true) || consent(cfg)?);
     let title = cfg
         .find(&id)
         .map(|p| p.display())
@@ -1831,6 +1837,48 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
     }
 
     finish(&audit, &repaired)
+}
+
+/// Ask once, before anything is sent, whether the CMO audit may send a
+/// summary to Claude, and remember the answer. A no keeps every later
+/// `craft audit` to the local checks until `--ai` asks for it.
+fn consent(cfg: &Config) -> Result<bool> {
+    if let Some(answer) = cfg.cmo_consent {
+        return Ok(answer);
+    }
+    println!(
+        "\n  {} {}\n",
+        paint(glyph::PICKAXE, ore::gold()),
+        bold("The CMO audit asks Claude to score your site."),
+    );
+    println!(
+        "  To do that it sends a summary of this property's Google Analytics numbers — totals and"
+    );
+    println!(
+        "  counts by page, channel, source and device, never individual visitors — and the text of"
+    );
+    println!(
+        "  a few public pages, through anacraft's service to Anthropic. None of it is kept.\n"
+    );
+    println!(
+        "  {}",
+        dim("Details: anacraft.dev/privacy.html#cmo · `craft audit --no-ai` runs only the local checks"),
+    );
+    print!("\n  Send it to Claude? [y/N] ");
+    std::io::stdout().flush()?;
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    let yes = matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes");
+    let mut saved = Config::load().unwrap_or_default();
+    saved.cmo_consent = Some(yes);
+    saved.save()?;
+    if !yes {
+        println!(
+            "  {}\n",
+            dim("Nothing sent. Showing the local checks; `craft audit --ai` asks Claude any time.")
+        );
+    }
+    Ok(yes)
 }
 
 /// Gather, ask Claude, and show the answer. `Some` when the run is finished

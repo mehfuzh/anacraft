@@ -409,8 +409,10 @@ account id, email, the credits used and Claude's message id. <b>The figures and 
 stored by us.</b> Anthropic processes them under its
 <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a>, which do not allow
 training models on API data, and keeps them only as long as those terms describe.</p>
-<p>It runs when <code>craft audit</code> is shown on a screen; <code>craft audit --no-ai</code> runs only
-the local checks, and sends nothing.</p>
+<p>Nothing is sent until you agree: the first time <code>craft audit</code> would ask Claude, it says
+what it is about to send and asks, and remembers the answer. Say no and every later audit runs only the
+local checks; <code>craft audit --ai</code> asks Claude for one run, and <code>--no-ai</code> never
+does.</p>
 
 <h2><span class="n">06</span>Google API Services Limited Use</h2>
 <p>anacraft's use of information received from Google APIs adheres to the

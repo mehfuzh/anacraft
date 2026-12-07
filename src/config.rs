@@ -156,6 +156,10 @@ pub struct Config {
     /// Chosen in the audit with `g` and remembered here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    /// The answer to the CMO audit's first-run question: may a summary of the
+    /// property's numbers and its public pages go to Claude. Unasked is `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cmo_consent: Option<bool>,
 }
 
 /// Keeps `supporter = false` out of the written config, the way every other
@@ -219,6 +223,7 @@ impl Config {
             supporter: false,
             tier: None,
             agent: None,
+            cmo_consent: None,
         };
         if let Some(id) = old.property_id {
             cfg.properties.push(Property {
