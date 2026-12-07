@@ -2174,7 +2174,7 @@ fn capture_dash() -> Dash {
 /// One layer of a capture. The site paints cell backgrounds and glyphs as two
 /// stacked plates, the order a terminal composites in — see the note on `.dash`
 /// in `docs/index.html` for why a single plate cannot hold both.
-fn plate(buffer: &Buffer, background: bool) -> String {
+pub(crate) fn plate(buffer: &Buffer, background: bool) -> String {
     let area = *buffer.area();
     let mut out = String::new();
 

@@ -330,7 +330,11 @@ enum Command {
     },
     /// Print the site's dashboard captures as HTML. Used by `make capture`.
     #[command(hide = true)]
-    Capture,
+    Capture {
+        /// The CMO audit screen on its demo data, for the audit page.
+        #[arg(long)]
+        audit: bool,
+    },
 }
 
 #[tokio::main]
@@ -377,8 +381,15 @@ async fn run() -> Result<()> {
         demo: cfg.active_property().is_none(),
     }) {
         Command::Demo => cmd_demo(),
-        Command::Capture => {
-            print!("{}", ui::capture()?);
+        Command::Capture { audit } => {
+            print!(
+                "{}",
+                if audit {
+                    cmo::capture()?
+                } else {
+                    ui::capture()?
+                }
+            );
             Ok(())
         }
         Command::Theme { name } => cmd_theme(name.as_deref()),

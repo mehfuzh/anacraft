@@ -42,3 +42,4 @@ palettes: ## Regenerate the site's CSS palettes from src/theme.rs
 
 capture: ## Regenerate the site's dashboard captures from the real TUI
 	@cargo run --quiet --release -- capture | python3 scripts/splice-capture.py
+	@cargo run --quiet --release -- capture --audit | python3 scripts/splice-capture.py audit.html audit-capture

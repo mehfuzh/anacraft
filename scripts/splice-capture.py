@@ -10,11 +10,14 @@ to advertise a panel the dashboard had stopped drawing. Run it through
 import pathlib
 import sys
 
-START = "<!-- capture:start -->"
-END = "<!-- capture:end -->"
+# `splice-capture.py [page] [marker]`: the dashboard into index.html by
+# default; `audit.html audit-capture` for the CMO audit screen.
+NAME = sys.argv[2] if len(sys.argv) > 2 else "capture"
+START = f"<!-- {NAME}:start -->"
+END = f"<!-- {NAME}:end -->"
 
 root = pathlib.Path(__file__).resolve().parent.parent
-page = root / "docs" / "index.html"
+page = root / "docs" / (sys.argv[1] if len(sys.argv) > 1 else "index.html")
 
 captures = sys.stdin.read().strip()
 if not captures:
