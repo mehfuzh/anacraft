@@ -895,6 +895,8 @@ pub struct View {
     pub property: String,
     /// Something to say as the screen opens, such as why Tab did not move.
     pub notice: Option<String>,
+    /// Opened from the dashboard with `a`: `q` goes back there, and says so.
+    pub back: bool,
 }
 
 /// What the person asked for when they left the screen.
@@ -1218,6 +1220,89 @@ fn draw_site_list(
 
 /// Before any audit: the saved sites, to choose which one. `None` is Esc —
 /// nothing audited, nothing spent.
+/// The consent question, asked on the screen rather than at a prompt: the
+/// dashboard's `a` reaches the audit without ever leaving the terminal UI.
+/// `y` sends; anything else does not.
+pub fn ask_consent(terminal: &mut ratatui::DefaultTerminal) -> Result<bool> {
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+
+    let key = Style::default()
+        .fg(ore::gold())
+        .add_modifier(Modifier::BOLD);
+    let plain = Style::default().fg(theme::fg());
+    let lines = vec![
+        Line::from(""),
+        Line::from(Span::styled(
+            "  The CMO audit asks Claude to score your site.",
+            Style::default()
+                .fg(theme::fg())
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(""),
+        Line::from(Span::styled(
+            "  It sends a summary of this property's Google Analytics numbers",
+            plain,
+        )),
+        Line::from(Span::styled(
+            "  (totals and counts by page, channel, source and device, never",
+            plain,
+        )),
+        Line::from(Span::styled(
+            "  individual visitors) and the text of a few public pages, through",
+            plain,
+        )),
+        Line::from(Span::styled(
+            "  anacraft's service to Anthropic. None of it is kept.",
+            plain,
+        )),
+        Line::from(""),
+        Line::from(Span::styled(
+            "  Details: anacraft.dev/privacy.html#cmo",
+            Style::default().fg(ore::stone()),
+        )),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled("  [y]", key),
+            Span::styled("send it to Claude   ", plain),
+            Span::styled("[n]", key),
+            Span::styled("not now", plain),
+        ]),
+    ];
+    loop {
+        terminal.draw(|frame| {
+            let area = frame.area();
+            frame.render_widget(
+                Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
+                area,
+            );
+            let width = 72.min(area.width.saturating_sub(2));
+            let height = (lines.len() as u16 + 3).min(area.height);
+            let rect = Rect {
+                x: area.x + area.width.saturating_sub(width) / 2,
+                y: area.y + area.height.saturating_sub(height) / 2,
+                width,
+                height,
+            };
+            frame.render_widget(
+                Paragraph::new(lines.clone()).block(crate::ui::framed(
+                    "SEND TO CLAUDE? · CMO AUDIT",
+                    "",
+                    ore::gold(),
+                )),
+                rect,
+            );
+        })?;
+        if let Event::Key(press) = event::read()? {
+            if press.kind == KeyEventKind::Press {
+                return Ok(matches!(
+                    press.code,
+                    KeyCode::Char('y') | KeyCode::Char('Y')
+                ));
+            }
+        }
+    }
+}
+
 pub fn choose_site(sites: &[Site], start: usize) -> Result<Option<usize>> {
     use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 
@@ -1709,7 +1794,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         )
     };
     let mut spans = vec![Span::raw(" ")];
-    spans.extend(slot("q", "quit"));
+    spans.extend(slot("q", if view.back { "dashboard" } else { "quit" }));
     spans.extend(slot("↑↓", "fix"));
     spans.extend(slot("c", "copy"));
     spans.extend(slot("a", "copy all"));
@@ -1842,6 +1927,7 @@ pub fn capture() -> Result<String> {
         demo: true,
         property: String::new(),
         notice: None,
+        back: false,
     };
 
     let mut out = String::from("<div class=\"plate\">");

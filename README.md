@@ -428,6 +428,7 @@ reflows to fill the terminal.
 | `b` | Boring mode — plain GA4 names instead of the texture pack |
 | `s` | Demo only — preview the Anacrafter look |
 | `r` | Rebuild — force a refetch now |
+| `a` | The CMO audit of the property on screen, in the same window — `q` comes back to the dashboard. Without a subscription it shows the sample audit |
 | `?` / `h` | Help overlay |
 | `q` / `Esc` | Quit — `Esc` steps out of a zoom, then off the picked pane, first |
 

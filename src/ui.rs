@@ -1864,6 +1864,36 @@ async fn event_loop(
                                 None
                             };
                         }
+                        // The CMO audit of the property on screen, on this
+                        // terminal; its `q` comes back here. The dashboard's
+                        // palette is put back, since the audit shows each site
+                        // in that site's own.
+                        KeyCode::Char('a') => {
+                            let palette = theme::palette().name;
+                            let ga = match &*source {
+                                Source::Api { client, .. } => Some(client.clone()),
+                                Source::Demo(_) => None,
+                            };
+                            let id = rotation
+                                .get(index)
+                                .map(|p| p.id.clone())
+                                .unwrap_or_default();
+                            let shown = crate::audit::from_dashboard(
+                                terminal,
+                                ga.as_deref(),
+                                &id,
+                                dash.days,
+                                dash.tier.is_some(),
+                            )
+                            .await;
+                            theme::select(palette);
+                            match shown {
+                                Ok(Some(why)) => dash.error = Some(why),
+                                Err(e) => dash.error = Some(format!("CMO audit: {e}")),
+                                Ok(None) => {}
+                            }
+                            terminal.clear()?;
+                        }
                         // Nothing to announce: every color on screen changes,
                         // which is the feedback.
                         KeyCode::Char('t') => {
@@ -3368,6 +3398,7 @@ fn help_overlay(frame: &mut Frame, area: Rect, demo: bool) {
         ("arrows", "pick a pane"),
         ("shift+arr", "move the pane"),
         ("z", "zoom the pane"),
+        ("a", "CMO audit of this site"),
         ("c", "copy the MCP connector"),
         ("t", "next theme"),
         ("b", "boring - plain GA4 names"),
@@ -5305,6 +5336,7 @@ fn footer(dash: &Dash, width: u16) -> Paragraph<'static> {
     for (k, label) in [
         ("q", "quit"),
         ("r", theme::say("rebuild", "refresh")),
+        ("a", "audit"),
         ("?", "help"),
     ] {
         let mut group = vec![wall()];

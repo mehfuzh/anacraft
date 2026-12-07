@@ -1756,6 +1756,7 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
             demo: true,
             property: String::new(),
             notice: None,
+            back: false,
         };
         let mut terminal = ratatui::init();
         let shown = crate::cmo::show(&mut terminal, &mut view);
@@ -1962,7 +1963,7 @@ fn site_of(facts: &Value, title: &str) -> String {
 /// over the screen being left; `r` audits the one on screen again.
 async fn cmo_screen(ga: &Ga, cfg: &Config, start: &str, days: u32) -> Result<Option<String>> {
     let mut terminal = ratatui::init();
-    let result = cmo_sites(&mut terminal, ga, cfg, start, days).await;
+    let result = cmo_sites(&mut terminal, ga, cfg, start, days, false).await;
     ratatui::restore();
     result
 }
@@ -1973,6 +1974,7 @@ async fn cmo_sites(
     cfg: &Config,
     start: &str,
     days: u32,
+    back: bool,
 ) -> Result<Option<String>> {
     let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
     if !rotation.iter().any(|id| id == start) {
@@ -2081,6 +2083,7 @@ async fn cmo_sites(
             demo: false,
             property: id.clone(),
             notice: notice.take(),
+            back,
         };
         let exit = crate::cmo::show(terminal, &mut view)?;
         agent = view.agent.clone();
@@ -2091,6 +2094,62 @@ async fn cmo_sites(
             crate::cmo::Exit::Pick(i) => index = i.min(rotation.len() - 1),
         }
     }
+}
+
+/// The CMO audit opened from the dashboard with `a`, on the dashboard's own
+/// terminal, and back to it on `q`. `ga` is `None` on demo data.
+///
+/// Without a subscription it is the sample audit, saying what it is: the key
+/// is where somebody looking at their numbers finds out the audit exists. The
+/// consent question is asked on the screen, and pressing `a` is asking for
+/// the audit, so somebody who said no before is asked again rather than
+/// refused. `Some` is a reason the audit could not be shown, for the
+/// dashboard to say.
+pub(crate) async fn from_dashboard(
+    terminal: &mut ratatui::DefaultTerminal,
+    ga: Option<&Ga>,
+    property: &str,
+    days: u32,
+    subscribed: bool,
+) -> Result<Option<String>> {
+    let cfg = Config::load().unwrap_or_default();
+    let ga = match ga {
+        Some(ga) if subscribed => ga,
+        _ => {
+            let mut view = crate::cmo::View {
+                site: "https://contoso.example".into(),
+                days,
+                title: "Contoso Labs (demo)".into(),
+                sites: Vec::new(),
+                position: 0,
+                at: None,
+                answer: crate::cmo::demo(),
+                agent: cfg.agent.clone().unwrap_or_else(|| "claude".into()),
+                demo: true,
+                property: String::new(),
+                notice: ga.map(|_| {
+                    format!(
+                        "Sample data. The CMO audit of your own site is part of Anacrafter, {}: craft subscribe",
+                        crate::license::Tier::Basic.monthly()
+                    )
+                }),
+                back: true,
+            };
+            crate::cmo::show(terminal, &mut view)?;
+            return Ok(None);
+        }
+    };
+    if cfg.cmo_consent != Some(true) {
+        let yes = crate::cmo::ask_consent(terminal)?;
+        let mut saved = Config::load().unwrap_or_default();
+        saved.cmo_consent = Some(yes);
+        saved.save()?;
+        if !yes {
+            return Ok(None);
+        }
+    }
+    let cfg = Config::load().unwrap_or_default();
+    cmo_sites(terminal, ga, &cfg, property, days, true).await
 }
 
 fn emit(audit: &Audit, format: Format, repaired: &[&str]) {
