@@ -1,0 +1,35 @@
+# anacraft
+
+> anacraft (`craft`) is a Google Analytics 4 dashboard and CLI for the terminal: it sets up GA4 in one command, audits whether the property is measuring correctly, alerts on what moved, and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
+
+Key facts:
+
+- Free and open source under Apache 2.0; the code is on GitHub at https://github.com/mehfuzh/anacraft.
+- Runs on macOS, Linux and Windows, as a single binary with no runtime to install.
+- Runs on your own machine: Google Analytics data goes from Google's API to your terminal and is not stored by anacraft.
+- GA4 over MCP: `craft mcp` lets Claude Desktop, Claude Code or any MCP client read your GA4 numbers.
+- The dashboard, reports, `craft watch` (with Slack alerts), `craft mcp` and `craft serve` are free. One plan, Anacrafter at $2.99 a month, adds `craft configure` (create a GA4 property and tag) and `craft audit` with the CMO audit, in which Claude scores the site out of 100 and ranks the fixes.
+
+## Pages
+
+- [Home](https://anacraft.dev/): what anacraft is, the dashboard, and how to install it
+- [MCP server](https://anacraft.dev/mcp.html): `craft mcp`, the Google Analytics 4 MCP server, and how to wire it into Claude
+- [Audit](https://anacraft.dev/audit.html): `craft audit`, the CMO audit's site score and the sixteen GA4 measurement checks
+- [Pricing](https://anacraft.dev/pricing.html): what is free, and what the $2.99 Anacrafter plan adds
+- [Configure with your AI agent](https://anacraft.dev/agents.html): a prompt to set up GA4 with Claude, Lovable, Base44 or any other agent
+- [Alerts](https://anacraft.dev/alerts.html): `craft watch`, alerts on what moved, in the terminal or Slack
+- [Set up GA4](https://anacraft.dev/setup-ga4.html): creating a GA4 property and the console work after it
+- [craft serve](https://anacraft.dev/serve.html): a local API and page to register a GA4 tag without a terminal
+
+## Install
+
+- macOS and Linux: `curl -fsSL https://anacraft.dev/install.sh | bash`
+- Windows: download the binary from https://github.com/mehfuzh/anacraft/releases and put it on your PATH
+- From source: `cargo install --git https://github.com/mehfuzh/anacraft`
+- Then run `craft` for the dashboard on synthetic data, or `craft login` to connect a GA4 property.
+
+## Optional
+
+- [Privacy policy](https://anacraft.dev/privacy.html)
+- [Terms of service](https://anacraft.dev/terms.html)
+- [The craft badge](https://anacraft.dev/burn.html): a badge counting the sites that link to yours
