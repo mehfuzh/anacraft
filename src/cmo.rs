@@ -198,12 +198,13 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
     let days = audit.days();
 
     let streams = ga.web_streams(property).await.unwrap_or_default();
-    let site = streams
+    let configured: Vec<String> = streams
         .iter()
         .map(|s| s.default_uri.trim().to_string())
-        .find(|u| u.starts_with("http"));
+        .filter(|u| u.starts_with("http"))
+        .collect();
 
-    let (totals, landing, channels, sources, devices) = tokio::join!(
+    let (totals, landing, channels, sources, devices, hosts) = tokio::join!(
         ga.report(
             property,
             ReportRequest::new(&[
@@ -245,7 +246,33 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
                 .top("sessions", 5)
                 .range(DateRange::last_days(days))
         ),
+        ga.report(
+            property,
+            ReportRequest::new(&["sessions"])
+                .by(&["hostName"])
+                .top("sessions", 10)
+                .range(DateRange::last_days(days))
+        ),
     );
+
+    // The site is where the visitors are. A stream's default URL is typed in
+    // once and never checked by GA4, so it can name a domain that has since
+    // moved or lapsed while the traffic arrives somewhere else entirely.
+    let busiest = hosts.as_ref().ok().and_then(|report| {
+        report
+            .rows
+            .iter()
+            .map(|row| row.dimension(0).to_string())
+            .find(|host| is_public_host(host))
+    });
+    let site = match &busiest {
+        Some(host) => configured
+            .iter()
+            .find(|u| host_of(u).as_deref() == Some(host.as_str()))
+            .cloned()
+            .or_else(|| Some(format!("https://{host}"))),
+        None => configured.first().cloned(),
+    };
 
     let rows = |report: &Result<crate::ga::Report>, metrics: &[&str]| -> Value {
         match report {
@@ -296,6 +323,8 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
 
     Ok(json!({
         "site": site,
+        "stream_urls": configured,
+        "hosts": rows(&hosts, &["sessions"]),
         "property": audit.title(),
         "days": days,
         "analytics": {
@@ -312,6 +341,44 @@ pub async fn gather(ga: &Ga, audit: &Audit) -> Result<Value> {
         },
         "pages": site_facts,
     }))
+}
+
+/// Why a fetch got no answer at all, in words Claude can repeat to a person.
+fn unreachable(e: &reqwest::Error) -> String {
+    let detail = format!("{e:?}").to_ascii_lowercase();
+    if detail.contains("dns") || detail.contains("resolve") || detail.contains("lookup") {
+        "the domain does not resolve (DNS lookup failed)".into()
+    } else if e.is_timeout() {
+        "timed out".into()
+    } else if detail.contains("certificate") || detail.contains("tls") {
+        "TLS/certificate error".into()
+    } else if e.is_connect() {
+        "connection refused or failed".into()
+    } else {
+        format!("request failed: {e}")
+    }
+}
+
+fn host_of(url: &str) -> Option<String> {
+    let rest = url.split("://").nth(1)?;
+    let host = rest.split(['/', '?', '#', ':']).next()?;
+    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+}
+
+/// A hostname a crawler can reach: not a laptop, not a private address, not
+/// GA4's placeholder for a hit with no host.
+fn is_public_host(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    !(host.is_empty()
+        || host == "(not set)"
+        || host == "localhost"
+        || host.ends_with(".local")
+        || host.ends_with(".localhost")
+        || host.starts_with("127.")
+        || host.starts_with("10.")
+        || host.starts_with("192.168.")
+        || host.parse::<std::net::IpAddr>().is_ok()
+        || !host.contains('.'))
 }
 
 fn round(v: f64) -> f64 {
@@ -346,7 +413,7 @@ async fn crawl(site: &str, paths: &[String]) -> Value {
                     let body = res.text().await.unwrap_or_default();
                     (url, status, final_url, body)
                 }
-                Err(e) => (url, 0, String::new(), format!("unreachable: {e}")),
+                Err(e) => (url, 0, String::new(), unreachable(&e)),
             }
         }
     };
@@ -360,6 +427,8 @@ async fn crawl(site: &str, paths: &[String]) -> Value {
         let (url, status, final_url, body) = fetch(path.clone()).await;
         let mut page = if status == 200 {
             read_page(&body)
+        } else if status == 0 {
+            json!({ "error": body })
         } else {
             json!({})
         };
@@ -373,7 +442,7 @@ async fn crawl(site: &str, paths: &[String]) -> Value {
 
     let excerpt = |body: &str, n: usize| -> String { body.chars().take(n).collect() };
     json!({
-        "robots_txt": { "status": robots.1, "content": if robots.1 == 200 { excerpt(&robots.3, 2000) } else { String::new() } },
+        "robots_txt": { "status": robots.1, "content": if robots.1 == 200 || robots.1 == 0 { excerpt(&robots.3, 2000) } else { String::new() } },
         "sitemap_xml": { "status": sitemap.1, "urls": if sitemap.1 == 200 { sitemap.3.matches("<loc>").count() } else { 0 } },
         "llms_txt": { "status": llms.1, "content": if llms.1 == 200 { excerpt(&llms.3, 400) } else { String::new() } },
         "pages": pages,
@@ -1191,6 +1260,18 @@ mod tests {
         let lovable = fix_prompt("lovable", "https://contoso.test", &fixes);
         assert!(lovable.starts_with("You are Lovable"));
         assert!(!lovable.contains("craft mcp"));
+    }
+
+    #[test]
+    fn the_site_is_a_host_a_crawler_can_reach() {
+        assert!(is_public_host("smartloop.ai"));
+        assert!(!is_public_host("localhost"));
+        assert!(!is_public_host("192.168.1.4"));
+        assert!(!is_public_host("(not set)"));
+        assert_eq!(
+            host_of("https://Smartloop.ai/pricing?x=1").as_deref(),
+            Some("smartloop.ai")
+        );
     }
 
     #[test]
