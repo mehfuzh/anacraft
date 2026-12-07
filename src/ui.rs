@@ -444,21 +444,40 @@ impl Wired {
     }
 }
 
-/// Hand a line to the clipboard of the machine somebody is sitting at.
+/// Put text on the clipboard, and say whether it got there.
 ///
-/// OSC 52 rather than a clipboard crate, because the terminal running this
-/// may be on the far end of an ssh connection — in which case the X or
-/// Wayland clipboard this process could reach is on the wrong computer. The
-/// terminal never answers, and some are configured not to listen at all, so
-/// this cannot report success; that is what the overlay is for.
-pub(crate) fn to_clipboard(text: &str) {
+/// On this computer, the system clipboard — Wayland, X11, macOS or Windows —
+/// because a terminal that ignores OSC 52 (GNOME's do) would otherwise copy
+/// nothing and say nothing. Over ssh that clipboard is on the wrong computer,
+/// so there it is OSC 52 alone, which the terminal at the far end may or may
+/// not honour. OSC 52 is sent either way: it costs nothing where it is not
+/// listened to.
+///
+/// The clipboard handle is kept for the life of the process: on X11 the
+/// copied text lives in the program that copied it, and dropping the handle
+/// would take it away before anything could paste it.
+pub(crate) fn to_clipboard(text: &str) -> bool {
     use base64::Engine;
     use std::io::Write;
+    use std::sync::{Mutex, OnceLock};
 
     let payload = base64::engine::general_purpose::STANDARD.encode(text);
     let mut out = std::io::stdout();
     let _ = write!(out, "\x1b]52;c;{payload}\x07");
     let _ = out.flush();
+
+    let remote =
+        std::env::var_os("SSH_CONNECTION").is_some() || std::env::var_os("SSH_TTY").is_some();
+    if remote {
+        return false;
+    }
+    static CLIPBOARD: OnceLock<Mutex<Option<arboard::Clipboard>>> = OnceLock::new();
+    let held = CLIPBOARD.get_or_init(|| Mutex::new(arboard::Clipboard::new().ok()));
+    let Ok(mut held) = held.lock() else {
+        return false;
+    };
+    held.as_mut()
+        .is_some_and(|clipboard| clipboard.set_text(text.to_string()).is_ok())
 }
 
 struct Dash {

@@ -18,9 +18,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use ratatui::layout::{Alignment, Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::canvas::{Canvas, Points};
 use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::Frame;
 use serde::{Deserialize, Serialize};
@@ -771,6 +769,10 @@ pub fn demo() -> Answer {
 
 // --------------------------------------------------------------------- TUI ---
 
+/// Over ssh, or with no clipboard to reach, the copy went out as OSC 52 and
+/// nothing can say whether the terminal took it.
+const NOT_COPIED: &str = "sent to the terminal's clipboard — if paste is empty, it ignores OSC 52";
+
 /// What the screen shows.
 pub struct View {
     pub site: String,
@@ -948,22 +950,31 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                     .selected()
                     .and_then(|i| view.answer.report.fixes.get(i))
                 {
-                    crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &[fix]));
+                    let copied =
+                        crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &[fix]));
                     toast = Some((
-                        format!("fix prompt for {} copied", agent_label(&view.agent)),
+                        if copied {
+                            format!("fix prompt for {} copied", agent_label(&view.agent))
+                        } else {
+                            NOT_COPIED.to_string()
+                        },
                         std::time::Instant::now(),
                     ));
                 }
             }
             KeyCode::Char('a') => {
                 let all: Vec<&Fix> = view.answer.report.fixes.iter().collect();
-                crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &all));
+                let copied = crate::ui::to_clipboard(&fix_prompt(&view.agent, &view.site, &all));
                 toast = Some((
-                    format!(
-                        "all {} fixes copied for {}",
-                        all.len(),
-                        agent_label(&view.agent)
-                    ),
+                    if copied {
+                        format!(
+                            "all {} fixes copied for {}",
+                            all.len(),
+                            agent_label(&view.agent)
+                        )
+                    } else {
+                        NOT_COPIED.to_string()
+                    },
                     std::time::Instant::now(),
                 ));
             }
@@ -1000,9 +1011,19 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
 /// The site list over the audit: every saved property, its last score and
 /// when, or that it has not been audited and what one costs.
 fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
+    draw_site_list(frame, &view.sites, view.position, "SITES", state);
+}
+
+fn draw_site_list(
+    frame: &mut Frame,
+    sites: &[Site],
+    position: usize,
+    heading: &str,
+    state: &mut ListState,
+) {
     let area = frame.area();
     let width = 72.min(area.width);
-    let height = (view.sites.len() as u16 + 4)
+    let height = (sites.len() as u16 + 4)
         .min(area.height)
         .max(5.min(area.height));
     let rect = Rect {
@@ -1013,8 +1034,7 @@ fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
     };
     frame.render_widget(ratatui::widgets::Clear, rect);
     let name_cells = (width as usize).saturating_sub(36).max(12);
-    let items: Vec<ListItem> = view
-        .sites
+    let items: Vec<ListItem> = sites
         .iter()
         .enumerate()
         .map(|(i, site)| {
@@ -1025,7 +1045,7 @@ fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
             let mut spans = vec![Span::styled(
                 name,
                 Style::default()
-                    .fg(if i == view.position {
+                    .fg(if i == position {
                         theme::accent()
                     } else {
                         ore::diamond()
@@ -1046,14 +1066,14 @@ fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
                     ));
                 }
                 None => spans.push(Span::styled(
-                    "   — not audited · about 4 credits",
+                    "   — not audited yet",
                     Style::default().fg(ore::stone()),
                 )),
             }
             ListItem::new(Line::from(spans))
         })
         .collect();
-    let title = format!("SITES · {}", view.sites.len());
+    let title = format!("{heading} · {}", sites.len());
     let list = List::new(items)
         .block(
             crate::ui::framed(&title, "", theme::accent())
@@ -1090,6 +1110,56 @@ fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
         )
         .highlight_symbol("▶ ");
     frame.render_stateful_widget(list, rect, state);
+}
+
+/// Before any audit: the saved sites, to choose which one. `None` is Esc —
+/// nothing audited, nothing spent.
+pub fn choose_site(sites: &[Site], start: usize) -> Result<Option<usize>> {
+    use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+
+    let mut terminal = ratatui::init();
+    let mut state = ListState::default().with_selected(Some(start));
+    let n = sites.len();
+    let chosen = loop {
+        let drawn = terminal.draw(|frame| {
+            frame.render_widget(
+                Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
+                frame.area(),
+            );
+            draw_site_list(
+                frame,
+                sites,
+                usize::MAX,
+                "WHICH SITE? · CMO AUDIT",
+                &mut state,
+            );
+        });
+        if let Err(e) = drawn {
+            ratatui::restore();
+            return Err(e.into());
+        }
+        let key = match event::read() {
+            Ok(Event::Key(key)) if key.kind == KeyEventKind::Press => key,
+            Ok(_) => continue,
+            Err(e) => {
+                ratatui::restore();
+                return Err(e.into());
+            }
+        };
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => break None,
+            KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+                state.select(state.selected().map(|i| (i + 1) % n));
+            }
+            KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => {
+                state.select(state.selected().map(|i| (i + n - 1) % n));
+            }
+            KeyCode::Enter => break state.selected(),
+            _ => {}
+        }
+    };
+    ratatui::restore();
+    Ok(chosen)
 }
 
 /// One frame of "auditing the next site": the audit being left stays behind a
@@ -1284,13 +1354,13 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     frame.render_widget(panel, top);
 
     let [ring_area, words_area, pillars_area] = Layout::horizontal([
-        Constraint::Length(24),
+        Constraint::Length(31),
         Constraint::Length(34),
         Constraint::Min(30),
     ])
     .areas(inner);
 
-    draw_ring(frame, ring_area, report.score as f64, report.max as f64);
+    draw_wall(frame, ring_area, report.score as f64, report.max as f64);
 
     let color = score_color(report.score as f64, report.max as f64);
     let words = Text::from(vec![
@@ -1512,71 +1582,45 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     );
 }
 
-/// The score as a ring, drawn in braille, filled clockwise from the top.
-fn draw_ring(frame: &mut Frame, area: Rect, score: f64, max: f64) {
-    let frac = if max > 0.0 {
-        (score / max).clamp(0.0, 1.0)
+/// The score as a wall of a hundred bricks, one a point, laid from the bottom
+/// row up and left to right, with the number under it. The bricks are
+/// seven-eighths blocks so a line of mortar shows between the rows, and a
+/// space between each brick does the same across them.
+fn draw_wall(frame: &mut Frame, area: Rect, score: f64, max: f64) {
+    let lit = if max > 0.0 {
+        ((score / max).clamp(0.0, 1.0) * 100.0).round() as usize
     } else {
-        0.0
+        0
     };
     let color = score_color(score, max);
-    let mut lit = Vec::new();
-    let mut unlit = Vec::new();
-    let steps = 360;
-    let mut r = 0.72;
-    while r <= 1.0 {
-        for i in 0..steps {
-            let theta = i as f64 / steps as f64 * std::f64::consts::TAU;
-            let point = (r * theta.sin(), r * theta.cos());
-            if (i as f64 / steps as f64) <= frac {
-                lit.push(point);
-            } else {
-                unlit.push(point);
-            }
-        }
-        r += 0.035;
-    }
-    // Terminal cells are about twice as tall as they are wide, so the x range
-    // is stretched to keep the ring round in a 24×11 box.
-    let ring = Canvas::default()
-        .marker(Marker::Braille)
-        .background_color(theme::bg())
-        .x_bounds([-1.15, 1.15])
-        .y_bounds([-1.15, 1.15])
-        .paint(move |ctx| {
-            ctx.draw(&Points {
-                coords: &unlit,
-                color: theme::shadow(),
-            });
-            ctx.draw(&Points {
-                coords: &lit,
-                color,
-            });
-        });
-    frame.render_widget(ring, area);
-
-    let middle = Rect {
-        x: area.x + area.width.saturating_sub(8) / 2,
-        y: area.y + area.height.saturating_sub(2) / 2,
-        width: 8.min(area.width),
-        height: 2.min(area.height),
-    };
-    frame.render_widget(
-        Paragraph::new(vec![
-            Line::from(Span::styled(
-                format!("{}", score.round() as i64),
-                Style::default()
-                    .fg(theme::fg())
-                    .add_modifier(Modifier::BOLD),
-            )),
-            Line::from(Span::styled(
-                format!("of {}", max.round() as i64),
-                Style::default().fg(theme::sage()),
-            )),
-        ])
-        .alignment(Alignment::Center),
-        middle,
-    );
+    let mut lines: Vec<Line> = (0..10)
+        .rev()
+        .map(|row| {
+            let spans: Vec<Span> = (0..10)
+                .flat_map(|col| {
+                    let brick = row * 10 + col;
+                    let fill = if brick < lit { color } else { ore::netherite() };
+                    [
+                        Span::styled(glyph::BRICK.to_string(), Style::default().fg(fill)),
+                        Span::raw(if col < 9 { " " } else { "" }),
+                    ]
+                })
+                .collect();
+            Line::from(spans)
+        })
+        .collect();
+    lines.push(Line::from(""));
+    lines.push(Line::from(vec![
+        Span::styled(
+            format!("{}", score.round() as i64),
+            Style::default().fg(color).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!(" of {}", max.round() as i64),
+            Style::default().fg(ore::stone()),
+        ),
+    ]));
+    frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center), area);
 }
 
 fn pad(area: Rect, x: u16, y: u16) -> Rect {

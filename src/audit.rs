@@ -1803,7 +1803,32 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
         return Ok(());
     }
 
-    let id = cfg.resolve_property(property)?;
+    let mut id = cfg.resolve_property(property)?;
+
+    // More than one saved site and none named: ask which, before anything is
+    // read or spent. Each shows its last score, or that it has not been done.
+    if property.is_none()
+        && use_ai
+        && to_a_screen
+        && crate::cmo::interactive()
+        && cfg.properties.len() > 1
+    {
+        let sites: Vec<crate::cmo::Site> = cfg
+            .properties
+            .iter()
+            .map(|p| crate::cmo::Site {
+                title: p.display(),
+                last: crate::cmo::saved(&p.id)
+                    .filter(|kept| kept.days == days)
+                    .map(|kept| (kept.answer.report.score, kept.at)),
+            })
+            .collect();
+        let start = cfg.properties.iter().position(|p| p.id == id).unwrap_or(0);
+        match crate::cmo::choose_site(&sites, start)? {
+            Some(i) => id = cfg.properties[i].id.clone(),
+            None => return Ok(()),
+        }
+    }
     let use_ai = use_ai && (opts.ai == Some(true) || consent(cfg)?);
     let title = cfg
         .find(&id)

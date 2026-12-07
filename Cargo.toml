@@ -42,6 +42,7 @@ toml = "0.8"
 # a binary tuned for size, and none of them is used. Escaping is not a
 # feature — it is what the templates are for.
 askama = { version = "0.12", default-features = false }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [profile.release]
 opt-level = "z"

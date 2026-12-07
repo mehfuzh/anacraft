@@ -357,6 +357,9 @@ pub fn fade(color: Color, t: f64) -> Color {
 pub mod glyph {
     /// A placed block.
     pub const FULL: char = '█';
+    /// One brick of the CMO audit's score wall: two cells wide, a little
+    /// short of the row so the mortar shows.
+    pub const BRICK: &str = "▇▇";
     /// Empty space in a bar — reads as unmined stone.
     pub const EMPTY: char = '░';
     /// Partially mined.
