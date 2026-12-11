@@ -1,0 +1,642 @@
+//! The CMO home — what bare `craft` opens.
+//!
+//! One screen for somebody who runs marketing rather than the site: sign in,
+//! choose the site (or set a new one up), say yes to Claude once, and from
+//! then on the same screen shows the site's score, what is missing, what to
+//! do about it, and what moved since its normal. While it is up it checks the
+//! numbers again every half hour and re-audits once a week, and posts both to
+//! Slack when `craft slack --install` has given it somewhere to post.
+//!
+//! The steps that need a browser (Google's sign-in, Stripe, Google's
+//! permission to create a property) leave the screen for the terminal they
+//! print to, and come back to it when they are done.
+
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Clear, List, ListItem, ListState, Paragraph, Wrap};
+use ratatui::DefaultTerminal;
+
+use crate::auth::Tokens;
+use crate::cmo::{Exit, Home, Saved, Site, View};
+use crate::config::Config;
+use crate::ga::Ga;
+use crate::theme::{self, glyph, ore};
+
+/// How often the screen checks the numbers against their normal.
+const WATCH_EVERY: Duration = Duration::from_secs(30 * 60);
+/// How old a kept audit may get before the screen runs a new one by itself.
+const AUDIT_EVERY: u64 = 7 * 86_400;
+
+/// Bare `craft`.
+pub async fn run(property: Option<&str>) -> Result<()> {
+    if !crate::cmo::interactive() {
+        anyhow::bail!(
+            "`craft` opens a full-screen view and needs a terminal. \
+             For a script: `craft audit --format json` or `craft watch --format json`"
+        );
+    }
+    let mut terminal = ratatui::init();
+    let result = home(&mut terminal, property).await;
+    ratatui::restore();
+    result
+}
+
+async fn home(terminal: &mut DefaultTerminal, flag: Option<&str>) -> Result<()> {
+    // --- 1. signed in ----------------------------------------------------------
+    while Tokens::load()?.is_none() {
+        match setup(
+            terminal,
+            0,
+            "Sign in with Google to read your Analytics.",
+            &[
+                ("enter", "sign in"),
+                ("d", "try it on sample data"),
+                ("q", "quit"),
+            ],
+        )? {
+            KeyCode::Enter => {
+                outside(terminal, || async { crate::cmd_login().await }).await?;
+            }
+            KeyCode::Char('d') => return demo(terminal).await,
+            _ => return Ok(()),
+        }
+    }
+
+    // --- 2. a site -------------------------------------------------------------
+    let ga = Ga::new()?;
+    let mut cfg = Config::load()?;
+    if flag.is_none() && cfg.active_property().is_none() {
+        if !choose_property(terminal, &ga).await? {
+            return Ok(());
+        }
+        cfg = Config::load()?;
+    }
+    let start = cfg.resolve_property(flag)?;
+
+    // --- 3. the plan and the consent --------------------------------------------
+    let subscribed = crate::license::sync(&cfg).await.is_some();
+    let mut cfg = Config::load()?;
+    if subscribed && cfg.cmo_consent.is_none() {
+        let yes = crate::cmo::ask_consent(terminal)?;
+        cfg.cmo_consent = Some(yes);
+        cfg.save()?;
+    }
+
+    watch_loop(terminal, &ga, start, subscribed).await
+}
+
+/// The screen itself, for as long as it is up.
+async fn watch_loop(
+    terminal: &mut DefaultTerminal,
+    ga: &Ga,
+    start: String,
+    mut subscribed: bool,
+) -> Result<()> {
+    let cfg = Config::load()?;
+    let days = crate::audit::DEFAULT_DAYS;
+    let mut rotation: Vec<String> = cfg.properties.iter().map(|p| p.id.clone()).collect();
+    if !rotation.contains(&start) {
+        rotation.insert(0, start.clone());
+    }
+    let mut index = rotation.iter().position(|id| *id == start).unwrap_or(0);
+    let mut agent = cfg.agent.clone().unwrap_or_else(|| "claude".into());
+    let mut moved: std::collections::HashMap<String, (crate::watch::Moved, Instant)> =
+        Default::default();
+    let mut notice: Option<String> = None;
+    let mut rerun = false;
+    let mut last: Option<View> = None;
+
+    loop {
+        let cfg = Config::load().unwrap_or_default();
+        let id = rotation[index].clone();
+        let title = cfg
+            .find(&id)
+            .map(|p| p.display())
+            .unwrap_or_else(|| format!("property {id}"));
+        if let Some(name) = cfg.theme_for(&id) {
+            theme::select(name);
+        }
+
+        // What moved: free, quick, and checked again when it falls due.
+        let stale = moved
+            .get(&id)
+            .map_or(true, |(_, at)| at.elapsed() >= WATCH_EVERY);
+        if stale {
+            match crate::watch::moved(ga, &cfg, &id, &title).await {
+                Ok(m) => {
+                    moved.insert(id.clone(), (m, Instant::now()));
+                }
+                Err(e) => {
+                    notice = Some(format!("could not check what moved: {e}"));
+                    // Try again in a few minutes rather than every frame.
+                    let retry = Instant::now() - WATCH_EVERY + Duration::from_secs(300);
+                    moved.insert(id.clone(), (crate::watch::Moved::default(), retry));
+                }
+            }
+        }
+        let (this_moved, checked) = moved.get(&id).cloned().expect("inserted above");
+
+        // The audit: a sample until there is a plan and a yes, otherwise the
+        // kept one, re-made when it is a week old or `r` asked for it.
+        let consented = cfg.cmo_consent == Some(true);
+        let sample = if !subscribed {
+            Some(format!(
+                "yours is part of Anacrafter, {} · [u] subscribe",
+                crate::license::Tier::Basic.monthly()
+            ))
+        } else if !consented {
+            Some("[r] lets Claude audit your site".to_string())
+        } else {
+            None
+        };
+
+        let mut kept = crate::cmo::saved(&id).filter(|k| k.days == days);
+        if sample.is_none() {
+            let old = kept.as_ref().map_or(true, |k| {
+                crate::cmo::now().saturating_sub(k.at) >= AUDIT_EVERY
+            });
+            if rerun || old {
+                let changes = (!this_moved.facts.is_null()).then(|| this_moved.facts.clone());
+                match crate::audit::fresh(terminal, ga, &id, &title, days, last.as_ref(), changes)
+                    .await?
+                {
+                    Some(Ok(saved)) => {
+                        crate::cmo::keep(&id, &saved);
+                        if let Some(err) = post_audit(&saved).await {
+                            notice = Some(err);
+                        }
+                        kept = Some(saved);
+                    }
+                    Some(Err(e)) => notice = Some(format!("{title}: {e}")),
+                    None if kept.is_none() && last.is_none() => return Ok(()),
+                    None => {}
+                }
+            }
+        }
+        rerun = false;
+
+        let (answer, site, at, demo) = match (&sample, kept) {
+            (None, Some(k)) => (k.answer, k.site, Some(k.at), false),
+            // A sample, or an audit that could not be had yet.
+            _ => (
+                crate::cmo::demo(),
+                "https://contoso.example".to_string(),
+                None,
+                true,
+            ),
+        };
+        let sites = rotation
+            .iter()
+            .map(|id| Site {
+                title: cfg
+                    .find(id)
+                    .map(|p| p.display())
+                    .unwrap_or_else(|| format!("property {id}")),
+                last: crate::cmo::saved(id)
+                    .filter(|k| k.days == days)
+                    .map(|k| (k.answer.report.score, k.at)),
+            })
+            .collect();
+        let sample =
+            sample.or_else(|| demo.then(|| "your audit has not run yet · [r] runs it".into()));
+        let mut view = View {
+            site,
+            title: title.clone(),
+            sites,
+            position: index,
+            at,
+            days,
+            answer,
+            agent: agent.clone(),
+            demo,
+            property: id.clone(),
+            notice: notice.take(),
+            back: false,
+            home: Some(Home {
+                moved: Some(this_moved),
+                due: checked + WATCH_EVERY,
+                slack: crate::slack::Install::load().map(|i| i.destination()),
+                sample,
+            }),
+        };
+
+        let exit = show(terminal, &mut view, !subscribed)?;
+        agent = view.agent.clone();
+        last = Some(view);
+        let consent_needed = Config::load()?.cmo_consent != Some(true);
+        // Asking for an audit without the plan is asking for the plan.
+        let exit = match exit {
+            Leave::Rerun if !subscribed => Leave::Subscribe,
+            other => other,
+        };
+        match exit {
+            Leave::Quit => return Ok(()),
+            Leave::Tick => {}
+            Leave::Pick(i) => index = i.min(rotation.len() - 1),
+            Leave::Rerun if consent_needed => {
+                if crate::cmo::ask_consent(terminal)? {
+                    let mut cfg = Config::load()?;
+                    cfg.cmo_consent = Some(true);
+                    cfg.save()?;
+                    rerun = true;
+                }
+            }
+            Leave::Rerun => rerun = true,
+            Leave::Subscribe => {
+                outside(terminal, || async { crate::cmd_subscribe(false).await }).await?;
+                subscribed = crate::license::sync(&Config::load()?).await.is_some();
+                if subscribed && Config::load()?.cmo_consent != Some(true) {
+                    let yes = crate::cmo::ask_consent(terminal)?;
+                    let mut cfg = Config::load()?;
+                    cfg.cmo_consent = Some(yes);
+                    cfg.save()?;
+                }
+            }
+            Leave::AddSite => {
+                if choose_property(terminal, ga).await? {
+                    let cfg = Config::load()?;
+                    if let Some(active) = cfg.active_property() {
+                        if !rotation.contains(&active.id) {
+                            rotation.push(active.id.clone());
+                        }
+                        index = rotation.iter().position(|id| *id == active.id).unwrap_or(0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+enum Leave {
+    Quit,
+    Tick,
+    Rerun,
+    Pick(usize),
+    Subscribe,
+    AddSite,
+}
+
+/// The CMO screen, with the two keys only the home has: `u` to subscribe
+/// when the audit on screen is a sample, `n` to add another site.
+fn show(terminal: &mut DefaultTerminal, view: &mut View, can_subscribe: bool) -> Result<Leave> {
+    loop {
+        return Ok(match crate::cmo::show(terminal, view)? {
+            Exit::Quit => Leave::Quit,
+            Exit::Tick => Leave::Tick,
+            Exit::Rerun => Leave::Rerun,
+            Exit::Pick(i) => Leave::Pick(i),
+            Exit::Home('u') if can_subscribe => Leave::Subscribe,
+            Exit::Home('n') => Leave::AddSite,
+            Exit::Home(_) => continue,
+        });
+    }
+}
+
+/// The sample, for somebody who has not signed in yet.
+async fn demo(terminal: &mut DefaultTerminal) -> Result<()> {
+    let mut view = View {
+        site: "https://contoso.example".into(),
+        title: "Contoso Labs (demo)".into(),
+        sites: Vec::new(),
+        position: 0,
+        at: None,
+        days: crate::audit::DEFAULT_DAYS,
+        answer: crate::cmo::demo(),
+        agent: "claude".into(),
+        demo: true,
+        property: String::new(),
+        notice: None,
+        back: false,
+        home: Some(Home {
+            moved: Some(crate::watch::demo_moved()),
+            due: Instant::now() + Duration::from_secs(24 * 3600),
+            slack: None,
+            sample: Some("synthetic data · quit and run craft to sign in".into()),
+        }),
+    };
+    crate::cmo::show(terminal, &mut view)?;
+    Ok(())
+}
+
+/// Post a new audit to Slack when there is an install. The error, if any, is
+/// for the screen to say.
+async fn post_audit(saved: &Saved) -> Option<String> {
+    let install = crate::slack::Install::load()?;
+    crate::watch::post(&install.webhook_url, &crate::cmo::as_slack(saved))
+        .await
+        .err()
+        .map(|e| format!("Slack post failed: {e}"))
+}
+
+/// Run something that talks to the terminal and a browser: off the screen,
+/// then a key to come back, so whatever it printed can be read (and a tag
+/// copied) first.
+async fn outside<F, Fut>(terminal: &mut DefaultTerminal, work: F) -> Result<()>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<()>>,
+{
+    ratatui::restore();
+    let result = work().await;
+    if let Err(e) = &result {
+        eprintln!("\n  {} {e}", crate::render::paint("⛏", ore::redstone()));
+    }
+    println!(
+        "\n  {}",
+        crate::render::dim("Press Enter to go back to the CMO screen")
+    );
+    let mut line = String::new();
+    let _ = std::io::stdin().read_line(&mut line);
+    *terminal = ratatui::init();
+    terminal.clear()?;
+    Ok(())
+}
+
+// ------------------------------------------------------------------ setup ---
+
+const STEPS: [&str; 3] = [
+    "Sign in with Google",
+    "Choose the site to watch, or set a new one up",
+    "Claude audits it: what is missing, and what to do next",
+];
+
+/// The setup checklist, with `done` steps ticked and the next one lit, a line
+/// about it, and its keys. Returns the key pressed.
+fn setup(
+    terminal: &mut DefaultTerminal,
+    done: usize,
+    about: &str,
+    keys: &[(&str, &str)],
+) -> Result<KeyCode> {
+    loop {
+        terminal.draw(|frame| {
+            let area = frame.area();
+            ground(frame);
+            let mut lines = vec![
+                Line::from(Span::styled(
+                    "Your site's marketing, watched by Claude.",
+                    Style::default()
+                        .fg(theme::fg())
+                        .add_modifier(Modifier::BOLD),
+                )),
+                Line::from(""),
+            ];
+            for (i, step) in STEPS.iter().enumerate() {
+                let (mark, style) = if i < done {
+                    ("✓", Style::default().fg(ore::emerald()))
+                } else if i == done {
+                    (
+                        "▶",
+                        Style::default()
+                            .fg(ore::diamond())
+                            .add_modifier(Modifier::BOLD),
+                    )
+                } else {
+                    ("·", Style::default().fg(ore::stone()))
+                };
+                lines.push(Line::from(vec![
+                    Span::styled(format!("{mark} {}. ", i + 1), style),
+                    Span::styled(step.to_string(), style),
+                ]));
+            }
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                about.to_string(),
+                Style::default().fg(ore::stone()),
+            )));
+            lines.push(Line::from(""));
+            lines.push(hotkeys(keys));
+            let rect = centered(area, 70, lines.len() as u16 + 4);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                    crate::ui::framed(
+                        &format!("{} ANACRAFT · CMO", glyph::PICKAXE),
+                        "",
+                        ore::gold(),
+                    )
+                    .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+                ),
+                rect,
+            );
+        })?;
+        if let Event::Key(key) = event::read()? {
+            if key.kind == KeyEventKind::Press {
+                return Ok(key.code);
+            }
+        }
+    }
+}
+
+/// Step two: pick one of the account's properties, or set up a new site.
+/// `false` is Esc.
+async fn choose_property(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
+    loop {
+        let props = match ga.properties().await {
+            Ok(props) => props,
+            Err(e) => {
+                let key = setup(
+                    terminal,
+                    1,
+                    &format!("Could not list your Analytics properties: {e}"),
+                    &[("enter", "try again"), ("q", "quit")],
+                )?;
+                if key == KeyCode::Enter {
+                    continue;
+                }
+                return Ok(false);
+            }
+        };
+
+        let mut state = ListState::default().with_selected(Some(0));
+        let choice = loop {
+            terminal.draw(|frame| {
+                ground(frame);
+                let mut items: Vec<ListItem> = vec![ListItem::new(Line::from(vec![
+                    Span::styled(
+                        "＋ Set up a new site ",
+                        Style::default()
+                            .fg(ore::emerald())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        "creates the property and hands you the tag",
+                        Style::default().fg(ore::stone()),
+                    ),
+                ]))];
+                items.extend(props.iter().map(|p| {
+                    ListItem::new(Line::from(vec![
+                        Span::styled(p.name.clone(), Style::default().fg(theme::fg())),
+                        Span::styled(format!("  {}", p.id), Style::default().fg(ore::stone())),
+                    ]))
+                }));
+                let height = (items.len() as u16 + 4).min(frame.area().height);
+                let rect = centered(frame.area(), 70, height);
+                frame.render_widget(Clear, rect);
+                let list = List::new(items)
+                    .block(crate::ui::framed(
+                        "2 · WHICH SITE?",
+                        "↑↓ enter · esc",
+                        ore::gold(),
+                    ))
+                    .highlight_style(
+                        Style::default()
+                            .bg(theme::bg_lift())
+                            .add_modifier(Modifier::BOLD),
+                    )
+                    .highlight_symbol("▶ ");
+                frame.render_stateful_widget(list, rect, &mut state);
+            })?;
+            let Event::Key(key) = event::read()? else {
+                continue;
+            };
+            if key.kind != KeyEventKind::Press {
+                continue;
+            }
+            let n = props.len() + 1;
+            match key.code {
+                KeyCode::Esc | KeyCode::Char('q') => break None,
+                KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
+                    state.select(state.selected().map(|i| (i + 1) % n));
+                }
+                KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => {
+                    state.select(state.selected().map(|i| (i + n - 1) % n));
+                }
+                KeyCode::Enter => break state.selected(),
+                _ => {}
+            }
+        };
+
+        match choice {
+            None => return Ok(false),
+            Some(0) => {
+                let Some(domain) = ask_domain(terminal)? else {
+                    continue;
+                };
+                outside(terminal, || async {
+                    crate::configure::run(
+                        &domain,
+                        crate::configure::Options {
+                            account: None,
+                            timezone: None,
+                            currency: "USD".into(),
+                        },
+                    )
+                    .await
+                })
+                .await?;
+                // configure saved it as the default when it worked.
+                let cfg = Config::load()?;
+                if cfg.active_property().is_some() {
+                    return Ok(true);
+                }
+            }
+            Some(i) => {
+                let p = &props[i - 1];
+                let mut cfg = Config::load()?;
+                cfg.upsert(&p.id, Some(p.name.clone()));
+                cfg.active = Some(p.id.clone());
+                cfg.save()?;
+                return Ok(true);
+            }
+        }
+    }
+}
+
+/// The new site's address, typed on the screen. `None` is Esc.
+fn ask_domain(terminal: &mut DefaultTerminal) -> Result<Option<String>> {
+    let mut text = String::new();
+    loop {
+        terminal.draw(|frame| {
+            ground(frame);
+            let lines = vec![
+                Line::from(Span::styled(
+                    "The site to measure, e.g. example.com",
+                    Style::default().fg(ore::stone()),
+                )),
+                Line::from(""),
+                Line::from(vec![
+                    Span::styled("› ", Style::default().fg(ore::gold())),
+                    Span::styled(
+                        text.clone(),
+                        Style::default()
+                            .fg(theme::fg())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("█", Style::default().fg(theme::accent())),
+                ]),
+                Line::from(""),
+                Line::from(Span::styled(
+                    "Creating a property is part of Anacrafter; Google asks for permission first.",
+                    Style::default().fg(ore::stone()),
+                )),
+                Line::from(""),
+                hotkeys(&[("enter", "set it up"), ("esc", "back")]),
+            ];
+            let rect = centered(frame.area(), 70, lines.len() as u16 + 4);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines).block(
+                    crate::ui::framed("2 · A NEW SITE", "", ore::emerald())
+                        .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+                ),
+                rect,
+            );
+        })?;
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        match key.code {
+            KeyCode::Esc => return Ok(None),
+            KeyCode::Enter if !text.trim().is_empty() => return Ok(Some(text.trim().to_string())),
+            KeyCode::Backspace => {
+                text.pop();
+            }
+            KeyCode::Char(c) if !c.is_whitespace() => text.push(c),
+            _ => {}
+        }
+    }
+}
+
+fn ground(frame: &mut ratatui::Frame) {
+    frame.render_widget(
+        Block::default().style(Style::default().bg(theme::ink()).fg(theme::fg())),
+        frame.area(),
+    );
+}
+
+fn centered(area: Rect, width: u16, height: u16) -> Rect {
+    let width = width.min(area.width);
+    let height = height.min(area.height);
+    Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    }
+}
+
+fn hotkeys(keys: &[(&str, &str)]) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (key, label) in keys {
+        spans.push(Span::styled(
+            format!("[{key}]"),
+            Style::default()
+                .fg(ore::gold())
+                .add_modifier(Modifier::BOLD),
+        ));
+        spans.push(Span::styled(
+            format!("{label}   "),
+            Style::default().fg(theme::fg()),
+        ));
+    }
+    Line::from(spans)
+}

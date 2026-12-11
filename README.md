@@ -25,7 +25,16 @@
 
 ## Install
 
-**macOS / Linux**
+**Homebrew (macOS / Linux)**
+
+```sh
+brew install mehfuzh/tap/anacraft
+```
+
+Installs `craft` (and `anacraft` beside it) from the release binaries.
+Upgrade with `brew upgrade anacraft`.
+
+**Script (macOS / Linux)**
 
 ```sh
 curl -fsSL https://anacraft.dev/install.sh | bash
@@ -48,21 +57,34 @@ cargo install --git https://github.com/mehfuzh/anacraft
 
 ## Quick start
 
-`anacraft` with no command opens the dashboard — `dash` is the default. With no
-property saved it runs on synthetic data, so it works before you sign in.
-
 ```sh
-# The dashboard, on synthetic data — no Google account needed
-craft
-
-# Connect your GA4 property
-craft login        # OAuth sign-in
-craft props        # list the properties this account can read
-craft use 1234567  # save it as the default
-
-# Same bare command, now against your property
 craft
 ```
+
+That is the whole setup. `craft` with no command opens the CMO view, one
+screen that walks you through the rest:
+
+1. **Sign in with Google**, in the browser it opens.
+2. **Choose the site**: one of your GA4 properties, or **＋ Set up a new site**,
+   which creates the property and hands you the tag (part of the Anacrafter plan).
+3. **Claude audits it**: a score out of 100 across measurement, crawlability,
+   page clarity, AI visibility and growth, and a ranked list of fixes. `c` copies
+   one as a prompt for the AI agent your site is built with.
+
+Beside the fixes, **What moved** compares yesterday with the site's own 28-day
+normal: drops, spikes, a conversion that went silent, and the channel behind
+each move. While the screen is open it checks again every 30 minutes, and it
+re-audits once a week. After `craft slack --install`, new alerts and every new
+audit are also posted to your Slack channel.
+
+Not signed in yet? Press `d` on the first screen to see it on sample data.
+
+Keys: `↑↓` fixes · `c` copy a fix · `a` copy all · `r` re-audit · `s` switch
+site · `n` add a site · `u` subscribe · `g` agent · `t` palette · `q` quit.
+
+The numbers dashboard is still there as `craft dash` (`craft dash --demo` needs
+no account), and each step has its own command for scripts: `craft login`,
+`craft props`, `craft use <id>`, `craft audit`, `craft watch`.
 
 **No property yet?** Sign in at [anacraft.dev/app](https://anacraft.dev/app/),
 choose **Create a new property** and give it your site's URL. It creates the

@@ -897,12 +897,32 @@ pub struct View {
     pub notice: Option<String>,
     /// Opened from the dashboard with `a`: `q` goes back there, and says so.
     pub back: bool,
+    /// Opened as the CMO home, bare `craft`: what moved, and when it is
+    /// checked again. `None` everywhere else.
+    pub home: Option<Home>,
+}
+
+/// What the CMO home adds to the audit: the watch beside the fixes, checked
+/// again on a timer while the screen is up.
+#[derive(Clone, Debug)]
+pub struct Home {
+    pub moved: Option<crate::watch::Moved>,
+    /// When the screen hands back for the next watch pass.
+    pub due: std::time::Instant,
+    /// Where alerts and new audits are posted, if Slack is installed.
+    pub slack: Option<String>,
+    /// A sample audit on screen in place of one of the person's own, and why.
+    pub sample: Option<String>,
 }
 
 /// What the person asked for when they left the screen.
 pub enum Exit {
     Quit,
     Rerun,
+    /// The CMO home's timer ran out: check what moved, then show again.
+    Tick,
+    /// A key only the CMO home answers: `u` subscribe, `n` a new site.
+    Home(char),
     /// A site chosen from the list, by its place in `View::sites`.
     Pick(usize),
 }
@@ -1011,6 +1031,14 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
             }
         })?;
 
+        if picker.is_none()
+            && view
+                .home
+                .as_ref()
+                .is_some_and(|home| std::time::Instant::now() >= home.due)
+        {
+            break Exit::Tick;
+        }
         if !event::poll(Duration::from_millis(250))? {
             continue;
         }
@@ -1091,7 +1119,16 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                     let _ = cfg.save();
                 }
             }
-            KeyCode::Char('r') if !view.demo => break Exit::Rerun,
+            KeyCode::Char(c @ ('u' | 'n')) if view.home.is_some() && !view.property.is_empty() => {
+                break Exit::Home(c)
+            }
+            KeyCode::Char('r')
+                if !view.demo
+                    || (!view.property.is_empty()
+                        && view.home.as_ref().is_some_and(|h| h.sample.is_some())) =>
+            {
+                break Exit::Rerun
+            }
             KeyCode::Char('s') | KeyCode::Tab if view.sites.len() > 1 => {
                 picker = Some(ListState::default().with_selected(Some(view.position)));
             }
@@ -1520,15 +1557,33 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     );
 
     let narrow = area.width < 100;
-    let [head, top, bottom, foot] = Layout::vertical([
+    // The home's watch panel: one row an alert, two when a channel is behind
+    // it, and a single line saying all is normal when nothing moved.
+    let moved_rows = view.home.as_ref().map(|home| match &home.moved {
+        Some(moved) if !moved.quiet() => {
+            let rows: usize = moved
+                .lines
+                .iter()
+                .map(|l| 1 + l.detail.is_some() as usize)
+                .sum::<usize>()
+                + moved.dark as usize;
+            rows.clamp(1, 6) as u16 + 2
+        }
+        _ => 3,
+    });
+    let [head, top, watch, bottom, foot] = Layout::vertical([
         Constraint::Length(3),
         Constraint::Length(14),
+        Constraint::Length(moved_rows.unwrap_or(0)),
         Constraint::Min(8),
         Constraint::Length(3),
     ])
     .margin(if narrow { 0 } else { 1 })
-    .spacing(1)
+    .spacing(if moved_rows.is_some() { 0 } else { 1 })
     .areas(area);
+    if let Some(home) = &view.home {
+        draw_moved(frame, watch, home);
+    }
 
     let report = &view.answer.report;
     let credits = &view.answer.credits;
@@ -1545,7 +1600,11 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            "CMO AUDIT · ",
+            if view.home.is_some() {
+                "CMO · "
+            } else {
+                "CMO AUDIT · "
+            },
             Style::default()
                 .fg(theme::accent())
                 .add_modifier(Modifier::BOLD),
@@ -1567,7 +1626,14 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
             Style::default().fg(ore::stone()),
         ));
     }
-    if view.demo {
+    if let Some(why) = view.home.as_ref().and_then(|h| h.sample.as_deref()) {
+        header.push(Span::styled(
+            format!("· sample audit: {why}"),
+            Style::default()
+                .fg(ore::gold())
+                .add_modifier(Modifier::BOLD),
+        ));
+    } else if view.demo {
         header.push(Span::styled(
             "· synthetic demo",
             Style::default()
@@ -1801,8 +1867,23 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     if view.sites.len() > 1 {
         spans.extend(slot("s", &format!("sites · {}", view.sites.len())));
     }
-    if !view.demo {
-        spans.extend(slot("r", "refresh"));
+    match view.home.as_ref().and_then(|h| h.sample.as_ref()) {
+        Some(_) if !view.property.is_empty() => spans.extend(slot("r", "audit my site")),
+        Some(_) => {}
+        None if !view.demo => spans.extend(slot("r", "re-audit")),
+        None => {}
+    }
+    if view.home.is_some() && !view.property.is_empty() {
+        spans.extend(slot("n", "new site"));
+    }
+    if let Some(home) = &view.home {
+        spans.extend(slot(
+            "slack",
+            &match &home.slack {
+                Some(to) => format!(" → {to}"),
+                None => " off · craft slack --install".into(),
+            },
+        ));
     }
     spans.extend(slot("g", ""));
     spans.push(item(agent_label(&view.agent).to_string()));
@@ -1826,6 +1907,130 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         ),
         foot,
     );
+}
+
+/// What moved since the site's own normal, for the CMO home: the watch's
+/// alerts on the most recent complete day, and when they are checked next.
+fn draw_moved(frame: &mut Frame, area: Rect, home: &Home) {
+    let next = home
+        .due
+        .saturating_duration_since(std::time::Instant::now())
+        .as_secs()
+        .div_ceil(60);
+    let mut title = "WHAT MOVED".to_string();
+    let mut lines: Vec<Line> = Vec::new();
+    match &home.moved {
+        None => lines.push(Line::from(Span::styled(
+            "Checking the numbers against their normal…",
+            Style::default().fg(ore::stone()),
+        ))),
+        Some(moved) => {
+            if let Some(date) = &moved.date {
+                title = format!(
+                    "WHAT MOVED · {date} against a {}-day normal",
+                    moved.baseline_days
+                );
+            }
+            if moved.dark {
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "· Nothing recorded in {} days: check the tag is on the site, or that this is the property it reports to",
+                        moved.baseline_days
+                    ),
+                    Style::default()
+                        .fg(ore::redstone())
+                        .add_modifier(Modifier::BOLD),
+                )));
+            }
+            for line in &moved.lines {
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        format!("{} ", line.mark),
+                        Style::default().fg(line.color).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(line.headline.clone(), Style::default().fg(theme::fg())),
+                ]));
+                if let Some(detail) = &line.detail {
+                    lines.push(Line::from(Span::styled(
+                        format!("  {detail}"),
+                        Style::default().fg(ore::stone()),
+                    )));
+                }
+            }
+            if moved.quiet() {
+                lines.push(Line::from(Span::styled(
+                    format!("{} Everything is within its normal range", glyph::GEM),
+                    Style::default().fg(ore::emerald()),
+                )));
+            }
+        }
+    }
+    let mut caption = format!("checks again in {next} min");
+    if let Some(posted) = home.moved.as_ref().and_then(|m| m.posted.as_deref()) {
+        caption = format!("{posted} · {caption}");
+    }
+    frame.render_widget(
+        Paragraph::new(lines).block(
+            crate::ui::framed(&title, "", ore::redstone())
+                .title_bottom(
+                    Line::from(Span::styled(
+                        format!(" {caption} "),
+                        Style::default().fg(ore::stone()),
+                    ))
+                    .right_aligned(),
+                )
+                .padding(ratatui::widgets::Padding::horizontal(1)),
+        ),
+        area,
+    );
+}
+
+/// A new audit as a Slack message: the score, the verdict, the summary and
+/// the three fixes worth doing first.
+pub fn as_slack(saved: &Saved) -> Value {
+    let report = &saved.answer.report;
+    let heading = format!(
+        "⛏ {} · CMO audit {} / {} · {}",
+        saved.title, report.score, report.max, report.verdict
+    );
+    let mut body = vec![json!({
+        "type": "section",
+        "text": { "type": "mrkdwn", "text": report.summary },
+    })];
+    for (i, fix) in report.fixes.iter().take(3).enumerate() {
+        body.push(json!({
+            "type": "section",
+            "text": { "type": "mrkdwn", "text": format!(
+                "*{}. {}* · {} impact, takes {}\n{}",
+                i + 1, fix.title, fix.impact, fix.effort, fix.why
+            )},
+        }));
+    }
+    body.push(json!({
+        "type": "context",
+        "elements": [{ "type": "mrkdwn", "text": format!(
+            "{} · {} more in `craft`",
+            saved.site,
+            report.fixes.len().saturating_sub(3)
+        )}],
+    }));
+    let color = if report.score >= 80 {
+        "#2eb67d"
+    } else if report.score >= 60 {
+        "#ecb22e"
+    } else {
+        "#e01e5a"
+    };
+    json!({
+        "text": heading,
+        "blocks": [{
+            "type": "header",
+            "text": { "type": "plain_text", "text": heading.chars().take(150).collect::<String>() },
+        }],
+        "attachments": [{ "color": color, "blocks": body }],
+        "unfurl_links": false,
+        "unfurl_media": false,
+    })
 }
 
 /// The score as a wall of a hundred bricks, one a point, laid from the bottom
@@ -1928,6 +2133,7 @@ pub fn capture() -> Result<String> {
         property: String::new(),
         notice: None,
         back: false,
+        home: None,
     };
 
     let mut out = String::from("<div class=\"plate\">");

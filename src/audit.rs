@@ -1757,6 +1757,7 @@ pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<
             property: String::new(),
             notice: None,
             back: false,
+            home: None,
         };
         let mut terminal = ratatui::init();
         let shown = crate::cmo::show(&mut terminal, &mut view);
@@ -2001,44 +2002,10 @@ async fn cmo_sites(
         if refresh || kept(&id).is_none() {
             refresh = false;
             let title = name_of(&id);
-            let progress = crate::cmo::Progress::default();
-            let fetch = async {
-                let audit = examine(ga, &id, &title, days).await?;
-                progress.next();
-                let facts = crate::cmo::gather(ga, &audit, &progress).await?;
-                let answer = crate::cmo::ask(ga, facts.clone()).await?;
-                progress.next();
-                anyhow::Ok((facts, answer))
-            };
-            tokio::pin!(fetch);
-            let started = std::time::Instant::now();
-            let fetched = loop {
-                let behind = last.as_ref().map(|(_, view)| view);
-                tokio::select! {
-                    done = &mut fetch => break Some(done),
-                    // Drawing and the key check share the wait, so the
-                    // spinner turns and Esc is felt within a tenth of a second.
-                    left = async {
-                        tokio::time::sleep(Duration::from_millis(1)).await;
-                        crate::cmo::loading(terminal, behind, &title, &progress, started, Duration::from_millis(100))
-                    } => {
-                        if left? {
-                            break None;
-                        }
-                    }
-                }
-            };
+            let behind = last.as_ref().map(|(_, view)| view);
+            let fetched = fresh(terminal, ga, &id, &title, days, behind, None).await?;
             match fetched {
-                Some(Ok((facts, answer))) => crate::cmo::keep(
-                    &id,
-                    &crate::cmo::Saved {
-                        at: crate::cmo::now(),
-                        site: site_of(&facts, &title),
-                        title: title.clone(),
-                        days,
-                        answer,
-                    },
-                ),
+                Some(Ok(saved)) => crate::cmo::keep(&id, &saved),
                 // Esc, or a failure: back to the site that was on screen,
                 // saying why when there is a why.
                 failed => {
@@ -2084,6 +2051,7 @@ async fn cmo_sites(
             property: id.clone(),
             notice: notice.take(),
             back,
+            home: None,
         };
         let exit = crate::cmo::show(terminal, &mut view)?;
         agent = view.agent.clone();
@@ -2091,7 +2059,59 @@ async fn cmo_sites(
         match exit {
             crate::cmo::Exit::Quit => return Ok(None),
             crate::cmo::Exit::Rerun => refresh = true,
+            // Only the CMO home sets a timer, and it has its own loop.
+            crate::cmo::Exit::Tick | crate::cmo::Exit::Home(_) => {}
             crate::cmo::Exit::Pick(i) => index = i.min(rotation.len() - 1),
+        }
+    }
+}
+
+/// One CMO audit on screen: the measurement checks, the facts, Claude, with
+/// the steps ticked off in a box over `behind`. `changes` is what the watch
+/// saw move, for Claude to weigh beside the rest. `None` is Esc; the audit
+/// is not kept here, the caller does that.
+pub(crate) async fn fresh(
+    terminal: &mut ratatui::DefaultTerminal,
+    ga: &Ga,
+    id: &str,
+    title: &str,
+    days: u32,
+    behind: Option<&crate::cmo::View>,
+    changes: Option<Value>,
+) -> Result<Option<Result<crate::cmo::Saved>>> {
+    let progress = crate::cmo::Progress::default();
+    let fetch = async {
+        let audit = examine(ga, id, title, days).await?;
+        progress.next();
+        let mut facts = crate::cmo::gather(ga, &audit, &progress).await?;
+        if let Some(changes) = changes {
+            facts["changes"] = changes;
+        }
+        let answer = crate::cmo::ask(ga, facts.clone()).await?;
+        progress.next();
+        anyhow::Ok(crate::cmo::Saved {
+            at: crate::cmo::now(),
+            site: site_of(&facts, title),
+            title: title.to_string(),
+            days,
+            answer,
+        })
+    };
+    tokio::pin!(fetch);
+    let started = std::time::Instant::now();
+    loop {
+        tokio::select! {
+            done = &mut fetch => return Ok(Some(done)),
+            // Drawing and the key check share the wait, so the spinner
+            // turns and Esc is felt within a tenth of a second.
+            left = async {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+                crate::cmo::loading(terminal, behind, title, &progress, started, Duration::from_millis(100))
+            } => {
+                if left? {
+                    return Ok(None);
+                }
+            }
         }
     }
 }
@@ -2134,6 +2154,7 @@ pub(crate) async fn from_dashboard(
                     )
                 }),
                 back: true,
+                home: None,
             };
             crate::cmo::show(terminal, &mut view)?;
             return Ok(None);

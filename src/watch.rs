@@ -937,6 +937,115 @@ pub struct Options {
     pub demo: bool,
 }
 
+/// One line of "what moved", ready for a screen: the CMO home draws these
+/// beside the AI's fixes, so a drop yesterday and the fix it suggests sit on
+/// the same page.
+#[derive(Clone, Debug)]
+pub struct MovedLine {
+    pub mark: char,
+    pub color: ratatui::style::Color,
+    /// The metric and how far it moved, in plain words.
+    pub headline: String,
+    /// The channel behind the move, when one channel is behind it.
+    pub detail: Option<String>,
+}
+
+/// A watch pass as the CMO home shows it.
+#[derive(Clone, Debug, Default)]
+pub struct Moved {
+    /// The day checked, as GA dated it.
+    pub date: Option<String>,
+    pub baseline_days: u32,
+    /// Nothing recorded anywhere in the window.
+    pub dark: bool,
+    pub lines: Vec<MovedLine>,
+    /// The same findings as `craft watch --format json` prints them, for
+    /// Claude to read alongside the rest of the facts.
+    pub facts: Value,
+    /// Where new alerts were posted this pass, if anywhere.
+    pub posted: Option<String>,
+}
+
+impl Moved {
+    pub fn quiet(&self) -> bool {
+        self.lines.is_empty() && !self.dark
+    }
+}
+
+/// The watch the CMO home runs on a timer: check the property against its
+/// own normal, post anything not already said today to the saved Slack
+/// install, and hand back every alert for the screen. A failed post is a
+/// note on the screen, not an error, and is tried again on the next pass.
+pub async fn moved(ga: &Ga, cfg: &Config, id: &str, title: &str) -> Result<Moved> {
+    let findings = examine(ga, id, title, cfg.watch_for(id), None).await?;
+    let mut moved = Moved {
+        date: findings.date.clone(),
+        baseline_days: findings.baseline_days,
+        dark: findings.dark,
+        lines: findings.alerts.iter().map(screen_line).collect(),
+        facts: as_json(&findings),
+        posted: None,
+    };
+
+    let Some(install) = crate::slack::Install::load() else {
+        return Ok(moved);
+    };
+    let mut state = State::load();
+    let date = findings.date.clone().unwrap_or_default();
+    let fresh = findings.less(state.said(id, &date));
+    if fresh.quiet() {
+        return Ok(moved);
+    }
+    match post(&install.webhook_url, &as_slack(&fresh)).await {
+        Ok(()) => {
+            if !fresh.alerts.is_empty() {
+                state.record(id, &date, fresh.alerts.iter().map(|a| a.key()));
+                let _ = state.save();
+            }
+            moved.posted = Some(format!("posted to {}", install.destination()));
+        }
+        Err(e) => moved.posted = Some(format!("Slack post failed, retrying next pass: {e}")),
+    }
+    Ok(moved)
+}
+
+/// The synthetic watch, for the CMO home's demo.
+pub fn demo_moved() -> Moved {
+    let findings = demo_findings(BASELINE_DAYS);
+    Moved {
+        date: findings.date.clone(),
+        baseline_days: findings.baseline_days,
+        dark: false,
+        lines: findings.alerts.iter().map(screen_line).collect(),
+        facts: as_json(&findings),
+        posted: None,
+    }
+}
+
+fn screen_line(alert: &Alert) -> MovedLine {
+    let headline = match alert.trigger {
+        Trigger::Silent => format!(
+            "{} stopped: nothing recorded, normally {}",
+            alert.metric.plain,
+            render::value(alert.metric, alert.baseline),
+        ),
+        _ => format!(
+            "{} {} {}{:.0}% (normally {})",
+            alert.metric.plain,
+            render::value(alert.metric, alert.latest),
+            alert.trigger.arrow(),
+            alert.change_pct.abs(),
+            render::value(alert.metric, alert.baseline),
+        ),
+    };
+    MovedLine {
+        mark: alert.trigger.glyph(),
+        color: alert.trigger.color(),
+        headline,
+        detail: alert.mover.as_ref().map(|m| mover_line(alert, m)),
+    }
+}
+
 /// Check once and exit, or keep checking.
 pub async fn run(cfg: &Config, property: Option<&str>, opts: Options) -> Result<()> {
     if opts.demo {

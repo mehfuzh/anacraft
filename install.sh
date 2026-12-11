@@ -138,7 +138,7 @@ main() {
     # and where, rather than leaving an installed binary nobody can run.
     case ":$PATH:" in
         *":$dest:"*)
-            printf "\n  run %s to start the dashboard\n\n" "$BINARY"
+            printf "\n  run %s to sign in and see what to fix on your site\n\n" "$BINARY"
             ;;
         *)
             printf "\n  %s is not on your PATH yet — add it:\n\n" "$dest"

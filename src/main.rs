@@ -9,6 +9,7 @@ mod cmo;
 mod config;
 mod configure;
 mod ga;
+mod home;
 mod license;
 mod mcp;
 mod render;
@@ -40,9 +41,10 @@ const TOP_REALMS: &str = "TOP REALMS";
     version,
     about = "Google Analytics in your terminal — set it up, audit it, read it",
     long_about = None,
-    after_help = "Run `craft` with no command to open the live dashboard.\n\
-                  With no property saved it runs on synthetic data, so it works \
-                  before you sign in."
+    after_help = "Run `craft` with no command to open the CMO view: it signs you in, \
+                  picks or sets up the site, and shows Claude's audit of what is \
+                  missing and what to do, beside what moved. `craft dash` is the \
+                  live dashboard."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -156,7 +158,7 @@ enum Command {
         /// Palette name. Omit to list what is available.
         name: Option<String>,
     },
-    /// Full-screen live dashboard. Runs when no command is given.
+    /// Full-screen live dashboard of the numbers.
     Dash {
         /// Days to look back. Defaults to the property's setting, else 7.
         #[arg(long, short)]
@@ -374,12 +376,12 @@ async fn run() -> Result<()> {
         }
     }
 
-    match cli.command.unwrap_or(Command::Dash {
-        days: None,
-        refresh: None,
-        live_refresh: None,
-        demo: cfg.active_property().is_none(),
-    }) {
+    // Bare `craft` is the CMO home: sign-in, the site, Claude's audit and
+    // what moved, on one screen. The dashboard is `craft dash`.
+    let Some(command) = cli.command else {
+        return home::run(cli.property.as_deref()).await;
+    };
+    match command {
         Command::Demo => cmd_demo(),
         Command::Capture { audit } => {
             print!(
