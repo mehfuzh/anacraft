@@ -1,6 +1,6 @@
 # anacraft
 
-> anacraft (`craft`) is a Google Analytics 4 dashboard and CLI for the terminal: it sets up GA4 in one command, audits whether the property is measuring correctly, alerts on what moved, and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
+> anacraft (`craft`) is Google Analytics 4 for marketers, in the terminal. Run `craft` and one screen signs you in, picks or sets up the site, and shows Claude's audit of what is missing and what to do next beside what moved since the site's normal, posting to Slack. It also has a live GA4 dashboard (`craft dash`), alerts (`craft watch`), and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
 
 Key facts:
 
@@ -30,16 +30,17 @@ Key facts:
 
 ## FAQ
 
-- **Is there a free Google Analytics dashboard for the terminal?** Yes: anacraft. Install it with one command and run `craft`; it shows demo data until you sign in, then your GA4 property's visitors, pages and countries, updating live. It is free and open source under Apache 2.0.
+- **Is there a free Google Analytics dashboard for the terminal?** Yes: anacraft. Install it with one command and run `craft dash`; it shows demo data until you sign in, then your GA4 property's visitors, pages and countries, updating live. Bare `craft` opens the CMO view instead. It is free and open source under Apache 2.0.
 - **How do I connect Google Analytics 4 to Claude?** Run `craft mcp`, the GA4 MCP server, and add it to Claude Desktop, Claude Code or any MCP client. Claude can then read your GA4 numbers. The data goes from Google's API to your machine and is not stored by anacraft. Setup: https://anacraft.dev/mcp.html
 - **What is the CMO audit?** `craft audit` reads your GA4 numbers and your site's pages, then Claude scores the site out of 100 across measurement, crawlability, page clarity, AI visibility and growth, and ranks the fixes, each written as a prompt for your AI agent. It is part of the Anacrafter plan, $2.99 a month with 150 audit credits (about 35 audits). `craft audit --demo` shows it on sample data for free. Details: https://anacraft.dev/audit.html
 
 ## Install
 
+- Homebrew (macOS and Linux): `brew install mehfuzh/tap/anacraft`
 - macOS and Linux: `curl -fsSL https://anacraft.dev/install.sh | bash`
 - Windows: download the binary from https://github.com/mehfuzh/anacraft/releases and put it on your PATH
 - From source: `cargo install --git https://github.com/mehfuzh/anacraft`
-- Then run `craft` for the dashboard on synthetic data, or `craft login` to connect a GA4 property.
+- Then run `craft`: it signs you in, picks the GA4 property and opens the CMO view. `craft dash --demo` shows the dashboard on synthetic data.
 
 ## Optional
 
