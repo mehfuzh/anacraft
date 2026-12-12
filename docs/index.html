@@ -379,8 +379,6 @@
   .hero:has(+ .hero-dash) h1 { font-size: clamp(34px, 6vw, 68px); max-width: none; }
   .hero:has(+ .hero-dash) .lede { margin-top: 18px; max-width: 64ch; }
   .hero:has(+ .hero-dash) .cta { margin-top: 26px; }
-  /* The chips sit on their own line, under the install box. */
-  .hero:has(+ .hero-dash) .cta .flow { width: 100%; margin-top: 4px; }
   .dashview.hero-dash { padding-top: 0; border-top: 0; }
   .feat {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px;
@@ -721,10 +719,6 @@
           <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
           <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
         </button>
-      </div>
-      
-      <div class="flow">
-        <span class="n on">free</span><span class="n">open source</span><span class="n">macOS · Linux · Windows</span><span class="n">no Google Cloud project</span>
       </div>
     </div>
     <p class="next">
