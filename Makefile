@@ -6,7 +6,7 @@
 
 PORT ?= 8000
 
-.PHONY: help serve open dash check fmt lint test capture partials palettes
+.PHONY: help serve open dash check fmt lint test capture capture-serve partials palettes
 
 help:  ## Show this help
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -44,3 +44,7 @@ capture: ## Regenerate the site's dashboard captures from the real TUI
 	@cargo run --quiet --release -- capture | python3 scripts/splice-capture.py
 	@cargo run --quiet --release -- capture --audit | python3 scripts/splice-capture.py audit.html audit-capture
 	@cargo run --quiet --release -- capture --home | python3 scripts/splice-capture.py index.html home-capture
+
+capture-serve: ## Regenerate docs/serve.png — the craft serve page at a phone width
+	@cargo build --quiet --release
+	@python3 scripts/capture-serve.py
