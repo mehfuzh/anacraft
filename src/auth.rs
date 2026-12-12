@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Analytics read and edit, plus the two non-sensitive OpenID scopes.
 ///
@@ -205,6 +206,14 @@ fn account_from_id_token(id_token: &str) -> Option<Account> {
         .filter(|a| !a.sub.is_empty())
 }
 
+/// Set while the CMO screen is up: a sign-in it starts says nothing on
+/// stdout, which would print over the screen. The screen says it instead.
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+pub fn quiet(on: bool) {
+    QUIET.store(on, Ordering::Relaxed);
+}
+
 pub struct Auth {
     http: reqwest::Client,
     creds: ClientCreds,
@@ -388,18 +397,22 @@ impl Auth {
         );
         if let Grant::Additional { why, .. } = grant {
             auth_url.push_str("&include_granted_scopes=true");
-            println!("  {} {why}", crate::theme::glyph::PICKAXE);
+            if !QUIET.load(Ordering::Relaxed) {
+                println!("  {} {why}", crate::theme::glyph::PICKAXE);
+            }
         }
 
-        println!(
-            "  {} opening your browser to {}…",
-            crate::theme::glyph::PICKAXE,
-            match grant {
-                Grant::Fresh => "sign in with Google",
-                Grant::Additional { .. } => "approve it with Google",
-            }
-        );
-        println!("  if it doesn't open, paste this:\n\n  {auth_url}\n");
+        if !QUIET.load(Ordering::Relaxed) {
+            println!(
+                "  {} opening your browser to {}…",
+                crate::theme::glyph::PICKAXE,
+                match grant {
+                    Grant::Fresh => "sign in with Google",
+                    Grant::Additional { .. } => "approve it with Google",
+                }
+            );
+            println!("  if it doesn't open, paste this:\n\n  {auth_url}\n");
+        }
         let _ = open::that(&auth_url);
 
         let (code, tab) = wait_for_code(&listener, &state)?;

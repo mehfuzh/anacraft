@@ -60,7 +60,16 @@ async fn home(terminal: &mut DefaultTerminal, flag: Option<&str>) -> Result<()> 
             ],
         )? {
             KeyCode::Enter => {
-                outside(terminal, || async { crate::cmd_login().await }).await?;
+                let signed = working(
+                    terminal,
+                    "1 · SIGN IN",
+                    "Sign in with Google in the browser that just opened. This screen goes on by itself.",
+                    crate::cmd_login(),
+                )
+                .await?;
+                if let Err(e) = signed {
+                    message(terminal, "1 · SIGN IN", &format!("{e:#}"))?;
+                }
             }
             KeyCode::Char('d') => return demo(terminal).await,
             _ => return Ok(()),
@@ -248,7 +257,7 @@ async fn watch_loop(
             }
             Leave::Rerun => rerun = true,
             Leave::Subscribe => {
-                outside(terminal, || async { crate::cmd_subscribe(false).await }).await?;
+                subscribe(terminal).await?;
                 subscribed = crate::license::sync(&Config::load()?).await.is_some();
                 if subscribed && Config::load()?.cmo_consent != Some(true) {
                     let yes = crate::cmo::ask_consent(terminal)?;
@@ -333,27 +342,19 @@ async fn post_audit(saved: &Saved) -> Option<String> {
         .map(|e| format!("Slack post failed: {e}"))
 }
 
-/// Run something that talks to the terminal and a browser: off the screen,
-/// then a key to come back, so whatever it printed can be read (and a tag
-/// copied) first.
-async fn outside<F, Fut>(terminal: &mut DefaultTerminal, work: F) -> Result<()>
-where
-    F: FnOnce() -> Fut,
-    Fut: std::future::Future<Output = Result<()>>,
-{
-    ratatui::restore();
-    let result = work().await;
-    if let Err(e) = &result {
-        eprintln!("\n  {} {e}", crate::render::paint("⛏", ore::redstone()));
+/// Anacrafter, paid for in the browser while a box here waits for Stripe to
+/// say so. Whatever it ends in, the caller asks the plan again.
+async fn subscribe(terminal: &mut DefaultTerminal) -> Result<()> {
+    let paid = working(
+        terminal,
+        "ANACRAFTER",
+        "Finish subscribing in the browser that just opened. This screen picks it up when Stripe confirms.",
+        crate::cmd_subscribe(false),
+    )
+    .await?;
+    if let Err(e) = paid {
+        message(terminal, "ANACRAFTER", &format!("{e:#}"))?;
     }
-    println!(
-        "\n  {}",
-        crate::render::dim("Press Enter to go back to the CMO screen")
-    );
-    let mut line = String::new();
-    let _ = std::io::stdin().read_line(&mut line);
-    *terminal = ratatui::init();
-    terminal.clear()?;
     Ok(())
 }
 
@@ -550,7 +551,7 @@ async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
             terminal,
             1,
             &format!(
-                "Setting up {host} is part of Anacrafter, {}. Subscribe in the browser, then come back.",
+                "Setting up {host} is part of Anacrafter, {}. Subscribe in the browser; this screen waits.",
                 crate::license::Tier::Basic.monthly()
             ),
             &[("u", "subscribe"), ("esc", "back")],
@@ -558,16 +559,17 @@ async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
         if key != KeyCode::Char('u') {
             return Ok(false);
         }
-        outside(terminal, || async { crate::cmd_subscribe(false).await }).await?;
+        subscribe(terminal).await?;
         if crate::license::sync(&Config::load()?).await.is_none() {
             return Ok(false);
         }
     }
 
     // Which Analytics account, when the login can see more than one.
+    let title = format!("SETTING UP {}", host.to_uppercase());
     let accounts = working(
         terminal,
-        &host,
+        &title,
         "Reading your Analytics accounts",
         ga.accounts(),
     )
@@ -594,13 +596,11 @@ async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
     };
     let made = working(
         terminal,
-        &host,
+        &title,
         "Creating the property and its web stream · approve it with Google in the browser",
         crate::configure::setup(ga, &host, opts, crate::configure::Consent::Ask),
     )
     .await?;
-    // The consent step writes a line or two to the terminal under the screen.
-    terminal.clear()?;
     let made = match made {
         Ok(made) => made,
         Err(e) => return message(terminal, "2 · A NEW SITE", &format!("{e:#}")).map(|_| false),
@@ -617,36 +617,66 @@ async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
 /// Run `work` with a box on screen saying what it is doing.
 async fn working<T>(
     terminal: &mut DefaultTerminal,
-    host: &str,
+    title: &str,
     what: &str,
     work: impl std::future::Future<Output = Result<T>>,
 ) -> Result<Result<T>> {
-    tokio::pin!(work);
+    // Google's sign-in waits for the browser without yielding, so the box is
+    // drawn before the work starts, and the sign-in says nothing while the
+    // screen is up.
     let started = Instant::now();
-    loop {
+    working_box(terminal, title, what, started)?;
+    crate::auth::quiet(true);
+    tokio::pin!(work);
+    // Stripe's wait prints a line or two as it starts and finishes. A full
+    // repaint every two seconds, and one at the end, wipes them.
+    let mut repainted = Instant::now();
+    let done = loop {
         tokio::select! {
-            done = &mut work => return Ok(done),
+            done = &mut work => break done,
             _ = tokio::time::sleep(Duration::from_millis(100)) => {
-                let spin = glyph::SPINNER[(started.elapsed().as_millis() / 80) as usize % glyph::SPINNER.len()];
-                terminal.draw(|frame| {
-                    ground(frame);
-                    let lines = vec![Line::from(vec![
-                        Span::styled(format!("{spin} "), Style::default().fg(theme::bright()).add_modifier(Modifier::BOLD)),
-                        Span::styled(what.to_string(), Style::default().fg(theme::fg())),
-                    ])];
-                    let rect = centered(frame.area(), 76, 5);
-                    frame.render_widget(Clear, rect);
-                    frame.render_widget(
-                        Paragraph::new(lines).wrap(Wrap { trim: false }).block(
-                            crate::ui::framed(&format!("SETTING UP {}", host.to_uppercase()), "", theme::accent())
-                                .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
-                        ),
-                        rect,
-                    );
-                })?;
+                if repainted.elapsed() >= Duration::from_secs(2) {
+                    terminal.clear()?;
+                    repainted = Instant::now();
+                }
+                working_box(terminal, title, what, started)?;
             }
         }
-    }
+    };
+    crate::auth::quiet(false);
+    terminal.clear()?;
+    Ok(done)
+}
+
+fn working_box(
+    terminal: &mut DefaultTerminal,
+    title: &str,
+    what: &str,
+    started: Instant,
+) -> Result<()> {
+    let spin = glyph::SPINNER[(started.elapsed().as_millis() / 80) as usize % glyph::SPINNER.len()];
+    terminal.draw(|frame| {
+        ground(frame);
+        let lines = vec![Line::from(vec![
+            Span::styled(
+                format!("{spin} "),
+                Style::default()
+                    .fg(theme::bright())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(what.to_string(), Style::default().fg(theme::fg())),
+        ])];
+        let rect = centered(frame.area(), 76, 6);
+        frame.render_widget(Clear, rect);
+        frame.render_widget(
+            Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                crate::ui::framed(title, "", theme::accent())
+                    .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+            ),
+            rect,
+        );
+    })?;
+    Ok(())
 }
 
 /// The tag, on screen: `c` copies it, Enter goes on to the audit.
