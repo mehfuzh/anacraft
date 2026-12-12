@@ -2110,7 +2110,9 @@ fn trim(v: f64) -> String {
 /// The audit page's picture of this screen: the demo audit drawn once per
 /// palette, as the dashboard's captures are, so the page can show whichever
 /// palette the visitor picked. Used by `make capture`.
-pub fn capture() -> Result<String> {
+/// The CMO audit screen, or with `home` the screen bare `craft` opens: the
+/// same audit with What moved under the score, for the home page.
+pub fn capture(home: bool) -> Result<String> {
     use ratatui::{backend::TestBackend, Terminal};
 
     let sites = ["Contoso Labs", "Contoso Docs", "Contoso Shop"]
@@ -2133,15 +2135,21 @@ pub fn capture() -> Result<String> {
         property: String::new(),
         notice: None,
         back: false,
-        home: None,
+        home: home.then(|| Home {
+            moved: Some(crate::watch::demo_moved()),
+            due: std::time::Instant::now() + Duration::from_secs(30 * 60),
+            slack: Some("#marketing".into()),
+            sample: None,
+        }),
     };
+    let rows = if home { 48 } else { 40 };
 
     let mut out = String::from("<div class=\"plate\">");
     for palette in theme::THEMES.iter() {
         if !theme::select(palette.name) {
             anyhow::bail!("no palette named {}", palette.name);
         }
-        let mut terminal = Terminal::new(TestBackend::new(132, 40))?;
+        let mut terminal = Terminal::new(TestBackend::new(132, rows))?;
         let mut list = ListState::default().with_selected(Some(0));
         terminal.draw(|frame| draw(frame, &view, &mut list, None))?;
         let buffer = terminal.backend().buffer();

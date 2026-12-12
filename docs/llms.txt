@@ -12,7 +12,7 @@ Key facts:
 
 ## Pages
 
-- [Home](https://anacraft.dev/): what anacraft is, the dashboard, and how to install it
+- [Home](https://anacraft.dev/): your AI CMO in the terminal, what it shows, and how to install it
 - [MCP server](https://anacraft.dev/mcp.html): `craft mcp`, the Google Analytics 4 MCP server, and how to wire it into Claude
 - [Audit](https://anacraft.dev/audit.html): `craft audit`, the CMO audit's site score and the sixteen GA4 measurement checks
 - [Pricing](https://anacraft.dev/pricing.html): what is free, and what the $2.99 Anacrafter plan adds

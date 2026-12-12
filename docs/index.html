@@ -314,6 +314,16 @@
     font-family: var(--mono); font-size: 13.5px;
     transition: border-color .15s, background .15s;
   }
+  /* How it works: three steps across, one under another on a phone. */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 36px; }
+  .steps > div { border-top: 1px solid var(--line-2); padding-top: 18px; }
+  .steps b { font-family: var(--mono); color: var(--jade); font-size: 13px; }
+  .steps h3 { margin: 8px 0 6px; font-size: 18px; color: var(--white); }
+  .steps p { color: var(--dim); font-size: 15px; }
+  .steps code, #free .sec-sub code { font-family: var(--mono); color: var(--fg); font-size: .9em; }
+  #free .sec-sub a { color: var(--jade); }
+  #free .dash-head { margin-top: 30px; }
+  @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
   .install:hover { border-color: var(--jade); background: #0b1512; }
   .install .p { color: var(--jade-deep); }
   .install .c { color: var(--white); overflow-wrap: anywhere; }
@@ -495,6 +505,8 @@
   .plate.narrow { display: none; }
   .plate.wide .dash { font-size: clamp(5.6px, 1.14vw, 13.3333px); }
   .plate.narrow .dash { font-size: clamp(6px, 1.88vw, 12px); }
+  /* The CMO screen in the hero: the same 132 columns, scaled to the frame. */
+  #cmo .dash { font-size: clamp(5.6px, 1.14vw, 13.3333px); }
   @media (max-width: 860px) {
     .plate.wide { display: none; }
     .plate.narrow { display: block; }
@@ -666,8 +678,6 @@
       <a href="/audit.html">Audit</a>
       <a href="/alerts.html">Alerts</a>
       <a href="/mcp.html">MCP</a>
-      <a href="/agents.html">AI agents</a>
-      <a href="/burn.html">Badge</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
     </div>
@@ -678,12 +688,11 @@
 <header class="hero" id="top">
   <div class="wrap hero-in">
    <div class="hero-say">
-    <div class="eyebrow">Google Analytics · Claude · Terminal</div>
-    <h1>GA4, read by <em>your CMO.</em></h1>
+    <div class="eyebrow">Google Analytics · Claude</div>
+    <h1>Your AI CMO, <em>in your terminal.</em></h1>
     <p class="lede">
-      Run <b>craft</b>, sign in and pick your site. Claude audits it — what is missing and what
-      to do next — and watches what moved since its normal, on <b>one screen</b>, posting to Slack
-      when something drops. The live dashboard, alerts and MCP server are free.
+      Run <b>craft</b> and pick your site. Claude tells you what is missing and what to do next,
+      beside what moved since yesterday — on <b>one screen</b>, and in Slack when something drops.
     </p>
     <div class="cta">
       <button class="install" onclick="cp(this)">
@@ -693,15 +702,144 @@
       </button>
     </div>
     <p class="next">
-      <a href="/audit.html">The CMO audit: a score and ranked fixes from Claude →</a>
-      <a href="/pricing.html">Pricing: free, or $2.99 a month for audit and configure →</a>
+      <a href="/audit.html">How the audit scores a site →</a>
+      <a href="/pricing.html">Pricing: $2.99 a month →</a>
     </p>
    </div>
   </div>
 </header>
 
-<div class="dashview hero-dash" id="dashboard">
+<div class="dashview hero-dash" id="cmo">
   <div class="wrap">
+    <div class="term" style="background:#09100d">
+      <div class="term-bar">
+        <i></i><i></i><i></i>
+        <span>craft — CONTOSO LABS (DEMO)</span>
+      </div>
+      <div class="term-scroll">
+<!-- home-capture:start -->
+<div class="plate"><pre class="dash" data-theme="osaka-jade"><span class="lyr bgl" aria-hidden="true"><b style="background:#09100d">                                                                                                                                    </b>
+<b style="background:#09100d"> </b><b style="background:#182721">┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#182721">│ ⛏ ANACRAFT CMO · CONTOSO LABS (DEMO) · contoso.example · last 28 days · synthetic demo                                         │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#182721">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">┌ SITE SCORE · Claude Sonnet 5.5 ────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  Audit score  </b><b style="background:#ffe16b"> Needs work </b><b style="background:#111c18">         Pillar         Points earned              Score  Open fixes   │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇                                                                                                  │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  Contoso Labs gets steady organic  Measurement    ████████████░░░░░░░░░░   11 / 20  1 fix        │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  traffic, but sign-ups are never                                                                 │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  marked as key events, so nothing  Crawlability   ███████████████████░░░   17 / 20  1 fix        │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  that works can be told from what                                                                │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  does not. Mark sign_up first;     Page clarity   ███████████████░░░░░░░ 13.5 / 20  1 fix        │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  then give the pricing page a                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  description and an FAQ that AI    AI visibility  █████████░░░░░░░░░░░░░    8 / 20  2 fixes      │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇ ▇▇  assistants can quote.                                                                           │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                                  Growth         ████████████████░░░░░░ 14.5 / 20  1 fix        │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│           64 of 100                                                                                                            │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">┌ WHAT MOVED · 2026-09-02 against a 28-day normal ───────────────────────────────────────────────────────────────────────────────┐</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▼ users 412 ↓38% (normally 664)                                                                                                │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│   mostly Organic Search — 96 against 331 (79% of the move)                                                                     │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ · conversions stopped: nothing recorded, normally 12                                                                           │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│   mostly Direct — 0 against 7 (58% of the move)                                                                                │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│ ▲ bounce rate 71.0% ↑61% (normally 44.0%)                                                                                      │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">└──────────────────────────────────────────────────────────────────────────────────────────────────────── checks again in 30 min ┘</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">┌ RECOMMENDED FIXES · 6 ──────────────────────────────────┐</b><b style="background:#09100d"> </b><b style="background:#111c18">┌ THE FIX ───────────────────────────────────────────────────────────┐</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│</b><b style="background:#182721">▶ ◆ HIGH   Mark sign_up as a key event                   </b><b style="background:#111c18">│</b><b style="background:#09100d"> </b><b style="background:#111c18">│ Mark sign_up as a key event                                        │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│  ◆ HIGH   Publish llms.txt and Organization data        │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ Measurement  ·  high impact  ·  takes minutes                      │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│  ◆ MEDIUM Give /pricing one H1 and a description        │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│  ◆ MEDIUM Add an FAQ to /pricing                        │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ 1,240 sign_up events arrived this month and none count as an       │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│  ◆ MEDIUM Move paid social budget to search             │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ outcome, so no channel or page is credited with a sign-up.         │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│  ◆ LOW    Fix the links to /docs/legacy                 │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ 1. Run `craft audit --fix` to mark sign_up                         │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ 2. Check the next day's report shows key events by channel         │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│ c copies this fix as a prompt for Claude · g changes the agent     │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">│                                                         │</b><b style="background:#09100d"> </b><b style="background:#111c18">│                                                                    │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#111c18">└─────────────────────────────────────────────────────────┘</b><b style="background:#09100d"> </b><b style="background:#111c18">└────────────────────────────────────────────────────────────────────┘</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#182721">┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#182721">│  │ [q]quit │ [↑↓]fix │ [c]copy │ [a]copy all │ [s]sites · 3 │ [slack] → #marketing │ [g]Claude │ [t]osaka-jade                 │</b><b style="background:#09100d"> </b>
+<b style="background:#09100d"> </b><b style="background:#182721">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="background:#09100d"> </b>
+<b style="background:#09100d">                                                                                                                                    </b></span><span class="lyr fgl"><b style="color:#c1c497">                                                                                                                                    </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#549e6a;font-weight:700"> <i class="wide" style="width:0.6em">⛏</i> ANACRAFT </b><b style="color:#2dd5b7;font-weight:700">CMO · CONTOSO LABS (DEMO) </b><b style="color:#6c7f73">· contoso.example · last 28 days </b><b style="color:#ffe16b;font-weight:700">· synthetic demo</b><b style="color:#c1c497">                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">┌</b><b style="color:#ffe16b;font-weight:700"> </b><b style="color:#2dd5b7;font-weight:700">SITE SCORE · Claude Sonnet 5.5 </b><b style="color:#3a5247">────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497">  </b><b style="color:#c1c497;font-weight:700">Audit score  </b><b style="color:#09100d;font-weight:700"> Needs work </b><b style="color:#c1c497">         </b><b style="color:#6c7f73">Pillar         Points earned              Score  Open fixes</b><b style="color:#c1c497">   </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497">                                                                                                  </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">Contoso Labs gets steady organic</b><b style="color:#c1c497">  </b><b style="color:#c1c497;font-weight:700">Measurement    </b><b style="color:#ff5345">████████████</b><b style="color:#3a5247">░░░░░░░░░░</b><b style="color:#c1c497">   11 / 20</b><b style="color:#6c7f73">  1 fix</b><b style="color:#c1c497">        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#549e6a">▇▇</b><b style="color:#c1c497"> </b><b style="color:#549e6a">▇▇</b><b style="color:#c1c497"> </b><b style="color:#549e6a">▇▇</b><b style="color:#c1c497"> </b><b style="color:#549e6a">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497"> </b><b style="color:#3a5247">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">traffic, but sign-ups are never</b><b style="color:#c1c497">                                                                 </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">marked as key events, so nothing</b><b style="color:#c1c497">  </b><b style="color:#c1c497;font-weight:700">Crawlability   </b><b style="color:#84b77d">███████████████████</b><b style="color:#3a5247">░░░</b><b style="color:#c1c497">   17 / 20</b><b style="color:#6c7f73">  1 fix</b><b style="color:#c1c497">        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ffe16b">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">that works can be told from what</b><b style="color:#c1c497">                                                                </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">does not. Mark sign_up first;</b><b style="color:#c1c497">     </b><b style="color:#c1c497;font-weight:700">Page clarity   </b><b style="color:#ffe16b">███████████████</b><b style="color:#3a5247">░░░░░░░</b><b style="color:#c1c497"> 13.5 / 20</b><b style="color:#6c7f73">  1 fix</b><b style="color:#c1c497">        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497"> </b><b style="color:#c7895c">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">then give the pricing page a</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">description and an FAQ that AI</b><b style="color:#c1c497">    </b><b style="color:#c1c497;font-weight:700">AI visibility  </b><b style="color:#ff5345">█████████</b><b style="color:#3a5247">░░░░░░░░░░░░░</b><b style="color:#c1c497">    8 / 20</b><b style="color:#6c7f73">  2 fixes</b><b style="color:#c1c497">      </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497"> </b><b style="color:#ff5345">▇▇</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">assistants can quote.</b><b style="color:#c1c497">                                                                           </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                  </b><b style="color:#c1c497;font-weight:700">Growth         </b><b style="color:#ffe16b">████████████████</b><b style="color:#3a5247">░░░░░░</b><b style="color:#c1c497"> 14.5 / 20</b><b style="color:#6c7f73">  1 fix</b><b style="color:#c1c497">        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">           </b><b style="color:#ffe16b;font-weight:700">64</b><b style="color:#6c7f73"> of 100</b><b style="color:#c1c497">                                                                                                            </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">┌</b><b style="color:#ffe16b;font-weight:700"> </b><b style="color:#ff5345;font-weight:700">WHAT MOVED · 2026-09-02 against a 28-day normal </b><b style="color:#3a5247">───────────────────────────────────────────────────────────────────────────────┐</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#f38ba8;font-weight:700">▼ </b><b style="color:#c1c497">users 412 ↓38% (normally 664)                                                                                                </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#6c7f73">  mostly Organic Search — 96 against 331 (79% of the move)</b><b style="color:#c1c497">                                                                     </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#f38ba8;font-weight:700">· </b><b style="color:#c1c497">conversions stopped: nothing recorded, normally 12                                                                           </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#6c7f73">  mostly Direct — 0 against 7 (58% of the move)</b><b style="color:#c1c497">                                                                                </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#f9e2af;font-weight:700">▲ </b><b style="color:#c1c497">bounce rate 71.0% ↑61% (normally 44.0%)                                                                                      </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">└────────────────────────────────────────────────────────────────────────────────────────────────────────</b><b style="color:#6c7f73"> checks again in 30 min </b><b style="color:#3a5247">┘</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">┌</b><b style="color:#ffe16b;font-weight:700"> RECOMMENDED FIXES · 6 </b><b style="color:#3a5247">──────────────────────────────────┐</b><b style="color:#c1c497"> </b><b style="color:#3a5247">┌</b><b style="color:#ffe16b;font-weight:700"> </b><b style="color:#84b77d;font-weight:700">THE FIX </b><b style="color:#3a5247">───────────────────────────────────────────────────────────┐</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497;font-weight:700">▶ </b><b style="color:#ff5345;font-weight:700">◆ HIGH   </b><b style="color:#c1c497;font-weight:700">Mark sign_up as a key event                   </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#2dd5b7;font-weight:700">Mark sign_up as a key event</b><b style="color:#c1c497">                                        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">  </b><b style="color:#ff5345">◆ HIGH   </b><b style="color:#c1c497">Publish llms.txt and Organization data        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#6c7f73">Measurement  ·  high impact  ·  takes minutes</b><b style="color:#c1c497">                      </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">  </b><b style="color:#ffe16b">◆ MEDIUM </b><b style="color:#c1c497">Give /pricing one H1 and a description        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">  </b><b style="color:#ffe16b">◆ MEDIUM </b><b style="color:#c1c497">Add an FAQ to /pricing                        </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> 1,240 sign_up events arrived this month and none count as an       </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">  </b><b style="color:#ffe16b">◆ MEDIUM </b><b style="color:#c1c497">Move paid social budget to search             </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> outcome, so no channel or page is credited with a sign-up.         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">  </b><b style="color:#6c7f73">◆ LOW    </b><b style="color:#c1c497">Fix the links to /docs/legacy                 </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ffe16b;font-weight:700">1. </b><b style="color:#c1c497">Run `craft audit --fix` to mark sign_up                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#ffe16b;font-weight:700">2. </b><b style="color:#c1c497">Check the next day's report shows key events by channel         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#6c7f73">c copies this fix as a prompt for Claude · g changes the agent</b><b style="color:#c1c497">     </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                         </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497">                                                                    </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">└─────────────────────────────────────────────────────────┘</b><b style="color:#c1c497"> </b><b style="color:#3a5247">└────────────────────────────────────────────────────────────────────┘</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[q]</b><b style="color:#6c7f73">quit</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[↑↓]</b><b style="color:#6c7f73">fix</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[c]</b><b style="color:#6c7f73">copy</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[a]</b><b style="color:#6c7f73">copy all</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[s]</b><b style="color:#6c7f73">sites · 3</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[slack]</b><b style="color:#6c7f73"> → #marketing</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[g]</b><b style="color:#2dd5b7;font-weight:700">Claude</b><b style="color:#3a5247"> │ </b><b style="color:#ffe16b;font-weight:700">[t]</b><b style="color:#2dd5b7;font-weight:700">osaka-jade</b><b style="color:#c1c497">                 </b><b style="color:#3a5247">│</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497"> </b><b style="color:#3a5247">└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘</b><b style="color:#c1c497"> </b>
+<b style="color:#c1c497">                                                                                                                                    </b></span></pre></div>
+<!-- home-capture:end -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-label">How it works</div>
+    <h2>Three steps, <em>one screen.</em></h2>
+    <div class="steps">
+      <div><b>1</b><h3>Install and run</h3><p><code>brew install mehfuzh/tap/anacraft</code>, then <code>craft</code>. It signs you in with Google.</p></div>
+      <div><b>2</b><h3>Pick your site</h3><p>One of your GA4 properties, or set a new one up — the tag is shown right there, ready to paste.</p></div>
+      <div><b>3</b><h3>Do what it says</h3><p>A score out of 100 and the fixes ranked by what they are worth, each a prompt for Claude, Lovable or Cursor.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="free" class="band">
+  <div class="wrap">
+    <div class="sec-label">Free</div>
+    <h2>The numbers, <em>whenever you want them.</em></h2>
+    <p class="sec-sub">
+      No plan needed: <code>craft dash</code> is a live dashboard,
+      <a href="/alerts.html">craft watch</a> tells Slack when a number drops, and
+      <a href="/mcp.html">craft mcp</a> lets Claude answer from your own GA4.
+    </p>
     <div class="dash-head">
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="false" data-theme="catppuccin" data-bg="#11111b"><span class="sw" style="background:#94e2d5"></span>Catppuccin</button>
@@ -942,265 +1080,12 @@
 <!-- capture:end -->
       </div>
     </div>
-    <div class="legend">
-      <div><b>1</b> Events — this period vs last</div>
-      <div><b>2</b> Right now — live feed</div>
-      <div><b>3</b> Countries — the world map</div>
-      <div><b>4</b> Top pages — by views</div>
-      <div><b>5</b> Vitals — headline metrics</div>
-      <div><b>6</b> Top countries — ranked</div>
-      <div><b>7</b> Daily users — trend</div>
-    </div>
-  </div>
-</div>
-
-<section id="start">
-  <div class="wrap">
-    <div class="sec-label">Quick start</div>
-    <h2>Two minutes from curl to numbers.</h2>
-    <p class="sec-sub">
-      Official builds carry their own OAuth client, so <code style="font-family:var(--mono);color:var(--fg)">craft login</code> needs no
-      Google Cloud project. No property yet? <a href="/app/" style="color:var(--jade)">Create one from the dashboard</a>,
-      then connect it here. Everything on this page is free.
-    </p>
-    <div class="two">
-      <div>
-        <pre class="code"><span class="d"># the dashboard, on demo data</span>
-<span class="c">$</span> <span class="w">craft</span>
-
-<span class="d"># connect your GA4 property</span>
-<span class="c">$</span> <span class="w">craft login</span>
-<span class="c">$</span> <span class="w">craft props</span>
-<span class="c">$</span> <span class="w">craft use 1234567</span>
-
-<span class="d"># one-shot reports</span>
-<span class="c">$</span> <span class="w">craft overview --days 30</span>
-<span class="c">$</span> <span class="w">craft pages</span>
-<span class="c">$</span> <span class="w">craft realms</span></pre>
-      </div>
-      <div>
-        <table class="keys">
-          <tr><th>Key</th><th>In the dashboard</th></tr>
-          <tr><td><kbd>1</kbd>–<kbd>7</kbd></td><td><b>Toggle a panel</b> — or <kbd>b</kbd> <kbd>l</kbd> <kbd>p</kbd> <kbd>d</kbd> <kbd>m</kbd> <kbd>v</kbd> <kbd>g</kbd></td></tr>
-          <tr><td><kbd>tab</kbd></td><td><b>Next property</b> — cycles what <code style="font-family:var(--mono)">craft use</code> has added</td></tr>
-          <tr><td><kbd>t</kbd></td><td><b>Cycle the palette</b>, and save it</td></tr>
-          <tr><td><kbd>r</kbd></td><td><b>Rebuild</b> — force a refetch now</td></tr>
-          <tr><td><kbd>a</kbd></td><td><b>CMO audit</b> of the site on screen — <kbd>q</kbd> comes back</td></tr>
-          <tr><td><kbd>?</kbd> <kbd>h</kbd></td><td><b>Help overlay</b></td></tr>
-          <tr><td><kbd>q</kbd> <kbd>esc</kbd></td><td><b>Quit</b></td></tr>
-        </table>
-        <table class="keys" style="margin-top:38px">
-          <tr><th>Command</th><th>What it does</th></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">craft</code></td><td>Opens the CMO view: sign in, pick the site, Claude's audit beside what moved — <code style="font-family:var(--mono)">craft dash</code> is the dashboard</td></tr>
-        </table>
-        <table class="keys" style="margin-top:38px">
-          <tr><th>Path</th><th>What lives there</th></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">~/.config/anacraft/config.toml</code></td><td>Properties and their settings</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">~/.anacraft/token.json</code></td><td>OAuth refresh token</td></tr>
-        </table>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="audit" class="band">
-  <div class="wrap">
-    <div class="sec-label">Audit</div>
-    <h2>Your CMO, in one command.</h2>
-    <p class="sec-sub">
-      <code style="font-family:var(--mono);color:var(--fg)">craft audit</code> has Claude read your analytics and your
-      public pages and score the site out of 100 — measurement, crawlability, page clarity, AI visibility and
-      growth — then rank the fixes, each one a prompt to paste into Claude, Lovable, Base44 or any agent.
-      Underneath, sixteen checks on whether the property is measuring at all, and
-      <code style="font-family:var(--mono)">--fix</code> applies the ones Google Analytics can repair itself.
-    </p>
-    <div class="two">
-      <div>
-        <pre class="code"><span class="d"># a score out of 100, and what to fix first</span>
-<span class="c">$</span> <span class="w">craft audit</span>
-
-<span class="d"># ...and apply the ones GA4 can fix itself</span>
-<span class="c">$</span> <span class="w">craft audit --fix</span>
-
-<span class="d"># see the whole shape of a report, no account</span>
-<span class="c">$</span> <span class="w">craft audit --demo</span>
-
-<span class="d">█ KEY EVENTS NEVER FIRED</span>
-<span class="d">  purchase, generate_lead</span>
-<span class="d">  configured as an outcome and not recorded</span>
-<span class="d">  once in 28 days…</span>
-<span class="d">█ PURCHASES ARRIVE WITHOUT THEIR MONEY</span>
-<span class="d">  412 purchases · 0 revenue</span>
-<span class="d">▓ A PAYMENT PAGE IS CREDITED WITH CONVERSIONS</span>
-<span class="d">  checkout.stripe.com</span>
-
-<span class="d">  12 checks run · 2 critical · 1 warning</span></pre>
-      </div>
-      <div>
-        <table class="keys">
-          <tr><th>Finds</th><th>Which is</th></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">no key events</code></td><td><b>Traffic arriving and nothing marked as the point</b> — no report on the property can say whether any of it was worth having</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">never fired</code></td><td>A key event configured and not recorded once. Names match exactly, so <code style="font-family:var(--mono)">Purchase</code> and <code style="font-family:var(--mono)">purchase</code> are two events and only one counts</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">no revenue</code></td><td><b>Purchases arriving without their value</b> — every revenue and ROAS figure reads zero, including in an Ads account importing from here</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">counted twice</code></td><td>A bounce rate near nothing with the page views doubled — the shape a second <code style="font-family:var(--mono)">page_view</code> tag makes</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">self-referral</code></td><td>The site or a payment page credited with its own conversions, because the return trip starts a fresh session</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">went quiet</code></td><td>An event that fired last month and not this one — a tag removed, renamed, or moved behind something that no longer runs</td></tr>
-        </table>
-        <p class="sec-sub" style="margin-top:22px">
-          It reports the symptom and names the usual cause, never the other way
-          round — and every check has a floor, so a quiet property gets
-          <i>not run</i> rather than a list of things to dismiss. Exits
-          <code style="font-family:var(--mono)">2</code> when it finds something,
-          so a weekly audit into Slack is one cron line.
-          <a href="/audit.html" style="color:var(--jade)">What the audit checks &rarr;</a>
-        </p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="alerts">
-  <div class="wrap">
-    <div class="feat">
-     <div class="feat-say">
-      <div class="sec-label">Slack alerts</div>
-      <h2>Told, <em>not asked.</em></h2>
-      <p class="sec-sub">A dashboard answers <i>how is the site doing</i> when somebody thinks to
-      ask. <code style="font-family:var(--mono);color:var(--fg)">craft watch</code> answers the one nobody is awake to ask —
-      <b>did something break</b> — and says it in Slack. A site's own history is
-      the threshold, so there is nothing to configure for it to be useful.</p>
-      <button class="install" onclick="cp(this)">
-        <span class="p">$</span>
-        <span class="c">craft slack --install</span>
-        <span class="copy" aria-label="Copy command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-      </button>
-     </div>
-     <div class="feat-art" aria-hidden="true"><pre id="slack-pnl" class="pnl"></pre></div>
-    </div>
-    <div class="two">
-      <div>
-        <pre class="code"><span class="d"># check once, print what moved</span>
-<span class="c">$</span> <span class="w">craft watch</span>
-
-<span class="d"># pick a channel, keep checking</span>
-<span class="c">$</span> <span class="w">craft slack --install</span>
-<span class="c">$</span> <span class="w">craft watch --every 3600</span>
-
-<span class="d"># every shape, on demo data</span>
-<span class="c">$</span> <span class="w">craft watch --demo</span><span class="out">
-
-<span class="d">⛏ VILLAGERS      412  ▼38%</span>
-<span class="d">  28-day normal 664 · fires past 30%</span>
-<span class="d">⛏ DIAMONDS         0  nothing recorded</span>
-<span class="d">  28-day normal 12 · fires past 40%</span></span></pre>
-      </div>
-      <div>
-        <table class="keys">
-          <tr><th>Fires on</th><th>Which is</th></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">drop</code></td><td><b>Down past the metric's threshold</b> — 30% for users, 40% for conversions, 20% for bounce rate</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">spike</code></td><td>Up past the same line. A good morning is worth knowing about too</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">silent</code></td><td><b>A count that went to nothing</b> against a baseline that was not nothing — a deleted tag, a broken banner, a site that is down</td></tr>
-          <tr><td style="width:auto"><code style="font-family:var(--mono);color:var(--fg)">no data</code></td><td>Nothing anywhere in the window. Said once, rather than as six metrics all going quiet</td></tr>
-        </table>
-        <p class="sec-sub" style="margin-top:22px">
-          Tuned per property when the defaults are wrong for your site, and
-          silent about a day it has already told you about — one message about a
-          drop, not one an hour.
-          <a href="/alerts.html" style="color:var(--jade)">How alerts work &rarr;</a>
-        </p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="mcp" class="band">
-  <div class="wrap feat">
-   <div class="feat-say">
-    <div class="sec-label">MCP</div>
-    <h2>Rather ask than look?<br><em>Ask in plain English.</em></h2>
-    <p class="sec-sub"><code style="font-family:var(--mono);color:var(--fg)">craft mcp</code> hands the same numbers
-      to Claude, ChatGPT, Cursor or any MCP client, so you can ask how the site is doing and get the
-      answer from your own GA4.</p>
-    <div class="flow">
-      <span class="n">Your AI</span><span class="a">→</span><span class="n on">anacraft MCP</span><span class="a">→</span><span class="n">GA4</span>
-    </div>
-    <p class="also"><a href="/mcp.html">Set up the MCP server</a> — <a href="/pricing.html">free</a>, with a <code style="font-family:var(--mono);color:var(--fg)">craft login</code>.</p>
-   </div>
-   <div class="feat-art" aria-hidden="true"><pre id="ask" class="pnl"></pre></div>
-  </div>
-</section>
-
-<section id="agents">
-  <div class="wrap feat">
-   <div class="feat-say">
-    <div class="sec-label">AI agents</div>
-    <h2>Configure Analytics<br><em>using your AI agent.</em></h2>
-    <p class="sec-sub">Sign in, pick or create the GA4 property for your site, and paste one
-      prompt into Claude, Lovable, Cursor or whatever builds it. It adds the tag — nothing to
-      install. Then ask Claude how the site is doing, through <a href="/mcp.html">craft mcp</a>.</p>
-    <a class="go" href="/app/">Get your tag <span aria-hidden="true">→</span></a>
-    <p class="also"><a href="/agents.html">anacraft × Claude</a> — the prompt for your agent, and the whole setup, step by step.</p>
-   </div>
-   <div class="feat-art" aria-hidden="true">
-    <div class="lockup">
-     <div class="lk"><svg viewBox="0 0 16 16" width="104" height="104" shape-rendering="crispEdges" fill="currentColor"><rect x="2" y="4" width="2" height="2"/><rect x="4" y="6" width="2" height="2"/><rect x="6" y="8" width="2" height="2"/><rect x="4" y="10" width="2" height="2"/><rect x="2" y="12" width="2" height="2"/><rect x="9" y="12" width="5" height="2"/></svg><b>Your agent</b><span>builds the site</span></div>
-     <div class="lk-x">×</div>
-     <div class="lk"><svg viewBox="1 1 14 14" width="104" height="104" shape-rendering="crispEdges" fill="currentColor"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg><b>anacraft</b><span>reads the numbers</span></div>
-    </div>
-   </div>
-  </div>
-</section>
-
-<section id="badge" class="band">
-  <div class="wrap feat">
-   <div class="feat-say">
-    <div class="sec-label">Badge</div>
-    <h2>Show who<br><em>links to you.</em></h2>
-    <p class="sec-sub">A small badge for your site with how many other sites link to it, counted
-      from your own GA4 over thirty days. One line of HTML, the number stays current, and it
-      wears any of the dashboard's palettes. Free, no subscription.</p>
-    <button class="install" onclick="cp(this)">
-      <span class="p">$</span>
-      <span class="c">craft burn</span>
-      <span class="copy" aria-label="Copy command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-    </button>
-    <p class="also"><a href="/burn.html">How the badge works</a> — minting it, palettes, and where the number comes from.</p>
-   </div>
-   <div class="feat-art" aria-hidden="true">
-    <div class="bdg">
-     <div class="bdg-big"><svg xmlns="http://www.w3.org/2000/svg" width="372" height="80" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#111c18"/><rect width="24" height="20" rx="3" fill="#3a5247" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#3a5247" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2dd5b7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2dd5b7" font-weight="700">12</tspan><tspan fill="#c1c497"> sites</tspan></text></g></svg></div>
-     <div class="bdg-row"><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#002b36"/><rect width="24" height="20" rx="3" fill="#586e75" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#586e75" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2aa198" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2aa198" font-weight="700">12</tspan><tspan fill="#839496"> sites</tspan></text></g></svg></span><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#1a1b26"/><rect width="24" height="20" rx="3" fill="#393f51" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#393f51" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#7aa2f7" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#7aa2f7" font-weight="700">12</tspan><tspan fill="#c0caf5"> sites</tspan></text></g></svg></span><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#1e1e2e"/><rect width="24" height="20" rx="3" fill="#45475a" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#45475a" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#94e2d5" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#94e2d5" font-weight="700">12</tspan><tspan fill="#cdd6f4"> sites</tspan></text></g></svg></span><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#fdf6e3"/><rect width="24" height="20" rx="3" fill="#93a1a1" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#93a1a1" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#2aa198" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#2aa198" font-weight="700">12</tspan><tspan fill="#657b83"> sites</tspan></text></g></svg></span><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#fafbfe"/><rect width="24" height="20" rx="3" fill="#c8cfda" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#c8cfda" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#0969da" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#0969da" font-weight="700">12</tspan><tspan fill="#242938"> sites</tspan></text></g></svg></span><span class="bdg-chip"><svg xmlns="http://www.w3.org/2000/svg" width="112" height="24" viewBox="0 0 93 20" role="img" aria-label="12 sites"><rect width="93" height="20" rx="3" fill="#0d1117"/><rect width="24" height="20" rx="3" fill="#30363d" fill-opacity="0.45"/><rect x="21" width="3" height="20" fill="#30363d" fill-opacity="0.45"/><g transform="translate(6,4.0) scale(0.8571)" fill="#39c5cf" shape-rendering="crispEdges"><rect x="5" y="0" width="4" height="1"/><rect x="4" y="1" width="6" height="1"/><rect x="3" y="2" width="8" height="1"/><rect x="3" y="3" width="8" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="8" y="4" width="4" height="1"/><rect x="2" y="5" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="1" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="1" y="7" width="4" height="1"/><rect x="9" y="7" width="4" height="1"/><rect x="0" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="0" y="9" width="14" height="1"/><rect x="0" y="10" width="14" height="1"/><rect x="0" y="11" width="4" height="1"/><rect x="10" y="11" width="4" height="1"/><rect x="0" y="12" width="4" height="1"/><rect x="10" y="12" width="4" height="1"/><rect x="0" y="13" width="4" height="1"/><rect x="10" y="13" width="4" height="1"/></g><g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11"><text x="58.5" y="14" text-anchor="middle"><tspan fill="#39c5cf" font-weight="700">12</tspan><tspan fill="#c9d1d9"> sites</tspan></text></g></svg></span></div>
-    </div>
-   </div>
-  </div>
-</section>
-
-<section id="themes">
-  <div class="wrap">
-    <div class="sec-label">Palettes</div>
-    <h2>Seven grounds to mine on.</h2>
-    <p class="sec-sub">
-      <code style="font-family:var(--mono);color:var(--fg)">craft theme &lt;name&gt;</code> saves one as the default;
-      <code style="font-family:var(--mono);color:var(--fg)">--theme</code> overrides it for a single run.
-    </p>
-    <div class="pals">
-      <div class="pal"><div class="nm">catppuccin</div><div class="sw"><i style="background:#1e1e2e"></i><i style="background:#94e2d5"></i><i style="background:#a6e3a1"></i><i style="background:#f9e2af"></i><i style="background:#f38ba8"></i><i style="background:#cba6f7"></i></div></div>
-      <div class="pal"><div class="nm">catppuccin-latte</div><div class="sw"><i style="background:#fafbfe"></i><i style="background:#0969da"></i><i style="background:#1a7f37"></i><i style="background:#996600"></i><i style="background:#c92a2a"></i><i style="background:#8232cb"></i></div></div>
-      <div class="pal"><div class="nm">github</div><div class="sw"><i style="background:#0d1117"></i><i style="background:#39c5cf"></i><i style="background:#3fb950"></i><i style="background:#d29922"></i><i style="background:#f85149"></i><i style="background:#bc8cff"></i></div></div>
-      <div class="pal"><div class="nm">osaka-jade</div><div class="sw"><i style="background:#111c18"></i><i style="background:#2dd5b7"></i><i style="background:#549e6a"></i><i style="background:#ffe16b"></i><i style="background:#ff5345"></i><i style="background:#d2689c"></i></div></div>
-      <div class="pal"><div class="nm">solarized-dark</div><div class="sw"><i style="background:#002b36"></i><i style="background:#2aa198"></i><i style="background:#859900"></i><i style="background:#b58900"></i><i style="background:#dc322f"></i><i style="background:#6c71c4"></i></div></div>
-      <div class="pal"><div class="nm">solarized-light</div><div class="sw"><i style="background:#fdf6e3"></i><i style="background:#2aa198"></i><i style="background:#859900"></i><i style="background:#b58900"></i><i style="background:#dc322f"></i><i style="background:#6c71c4"></i></div></div>
-      <div class="pal"><div class="nm">tokyo-night</div><div class="sw"><i style="background:#1a1b26"></i><i style="background:#7aa2f7"></i><i style="background:#9ece6a"></i><i style="background:#e0af68"></i><i style="background:#f7768e"></i><i style="background:#bb9af7"></i></div></div>
-    </div>
-    <p class="sec-sub" style="margin-top:34px">
-      Requires a truecolor terminal, a GA4 property, and Rust 1.74+ if you build it yourself.
-    </p>
   </div>
 </section>
 
 <div class="close">
   <div class="wrap">
-    <h2>Your analytics, always on.</h2>
+    <h2>Your AI CMO, <em>one command away.</em></h2>
     <div class="cta">
       <button class="install" onclick="cp(this)">
         <span class="p">$</span>

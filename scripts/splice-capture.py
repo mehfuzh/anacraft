@@ -11,7 +11,8 @@ import pathlib
 import sys
 
 # `splice-capture.py [page] [marker]`: the dashboard into index.html by
-# default; `audit.html audit-capture` for the CMO audit screen.
+# default; `audit.html audit-capture` for the CMO audit screen; `index.html
+# home-capture` for the CMO view in the home page's hero.
 NAME = sys.argv[2] if len(sys.argv) > 2 else "capture"
 START = f"<!-- {NAME}:start -->"
 END = f"<!-- {NAME}:end -->"
@@ -52,6 +53,18 @@ if NAME == "capture":
     (root / "docs" / "captures.html").write_text(
         "<!-- The dashboard captures in every palette but the default; "
         "index.html fetches this. Written by `make capture`. -->\n" + "\n".join(rest) + "\n"
+    )
+
+# The home page's CMO screen: one palette is the picture, and the other six
+# would only be more words of terminal for a crawler to count.
+if NAME == "home-capture":
+    import re
+
+    captures = re.sub(
+        r'<pre class="dash" data-theme="([^"]+)"[^>]*>.*?</pre>',
+        lambda m: m.group(0).replace(" hidden>", ">", 1) if m.group(1) == DEFAULT else "",
+        captures,
+        flags=re.S,
     )
 
 text = page.read_text()

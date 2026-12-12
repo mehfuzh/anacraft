@@ -336,6 +336,9 @@ enum Command {
         /// The CMO audit screen on its demo data, for the audit page.
         #[arg(long)]
         audit: bool,
+        /// The CMO view bare `craft` opens, for the home page.
+        #[arg(long, conflicts_with = "audit")]
+        home: bool,
     },
 }
 
@@ -383,11 +386,11 @@ async fn run() -> Result<()> {
     };
     match command {
         Command::Demo => cmd_demo(),
-        Command::Capture { audit } => {
+        Command::Capture { audit, home } => {
             print!(
                 "{}",
-                if audit {
-                    cmo::capture()?
+                if audit || home {
+                    cmo::capture(home)?
                 } else {
                     ui::capture()?
                 }
