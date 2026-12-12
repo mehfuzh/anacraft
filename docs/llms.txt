@@ -1,6 +1,6 @@
 # anacraft
 
-> anacraft (`craft`) is Google Analytics 4 for marketers, in the terminal. Run `craft` and one screen signs you in, picks or sets up the site, and shows Claude's audit of what is missing and what to do next beside what moved since the site's normal, posting to Slack. It also has a live GA4 dashboard (`craft dash`), alerts (`craft watch`), and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
+> anacraft (`craft`) is Google Analytics 4 for marketers, in the terminal. Run `craft` and one screen signs you in, picks or sets up the site, and shows Claude's audit of what is missing and what to do next beside what moved since the site's normal; `m` posts it to Slack. It also has a live GA4 dashboard (`craft dash`), alerts (`craft watch`), and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
 
 Key facts:
 

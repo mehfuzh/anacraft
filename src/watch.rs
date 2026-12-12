@@ -962,8 +962,9 @@ pub struct Moved {
     /// The same findings as `craft watch --format json` prints them, for
     /// Claude to read alongside the rest of the facts.
     pub facts: Value,
-    /// Where new alerts were posted this pass, if anywhere.
-    pub posted: Option<String>,
+    /// The alerts as a Slack message, for `m` on the CMO screen to post.
+    /// None when nothing moved.
+    pub slack: Option<Value>,
 }
 
 impl Moved {
@@ -973,40 +974,18 @@ impl Moved {
 }
 
 /// The watch the CMO home runs on a timer: check the property against its
-/// own normal, post anything not already said today to the saved Slack
-/// install, and hand back every alert for the screen. A failed post is a
-/// note on the screen, not an error, and is tried again on the next pass.
+/// own normal and hand back every alert for the screen. It posts nothing:
+/// Slack hears from the CMO screen only when `m` is pressed.
 pub async fn moved(ga: &Ga, cfg: &Config, id: &str, title: &str) -> Result<Moved> {
     let findings = examine(ga, id, title, cfg.watch_for(id), None).await?;
-    let mut moved = Moved {
+    Ok(Moved {
         date: findings.date.clone(),
         baseline_days: findings.baseline_days,
         dark: findings.dark,
         lines: findings.alerts.iter().map(screen_line).collect(),
         facts: as_json(&findings),
-        posted: None,
-    };
-
-    let Some(install) = crate::slack::Install::load() else {
-        return Ok(moved);
-    };
-    let mut state = State::load();
-    let date = findings.date.clone().unwrap_or_default();
-    let fresh = findings.less(state.said(id, &date));
-    if fresh.quiet() {
-        return Ok(moved);
-    }
-    match post(&install.webhook_url, &as_slack(&fresh)).await {
-        Ok(()) => {
-            if !fresh.alerts.is_empty() {
-                state.record(id, &date, fresh.alerts.iter().map(|a| a.key()));
-                let _ = state.save();
-            }
-            moved.posted = Some(format!("posted to {}", install.destination()));
-        }
-        Err(e) => moved.posted = Some(format!("Slack post failed, retrying next pass: {e}")),
-    }
-    Ok(moved)
+        slack: (!findings.quiet()).then(|| as_slack(&findings)),
+    })
 }
 
 /// The synthetic watch, for the CMO home's demo.
@@ -1018,7 +997,7 @@ pub fn demo_moved() -> Moved {
         dark: false,
         lines: findings.alerts.iter().map(screen_line).collect(),
         facts: as_json(&findings),
-        posted: None,
+        slack: None,
     }
 }
 
