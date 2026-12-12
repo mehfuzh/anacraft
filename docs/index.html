@@ -314,6 +314,21 @@
     font-family: var(--mono); font-size: 13.5px;
     transition: border-color .15s, background .15s;
   }
+  /* Homebrew or the script: one install line, two tabs over it. */
+  .inst { display: inline-flex; flex-direction: column; max-width: 100%; }
+  .inst-tabs { display: flex; }
+  .inst-tabs button {
+    background: none; border: 1px solid transparent; border-bottom: 0;
+    padding: 6px 14px; cursor: pointer; color: var(--dim);
+    font-family: var(--mono); font-size: 12px;
+  }
+  .inst-tabs button:hover { color: var(--fg); }
+  .inst-tabs button[aria-selected="true"] {
+    color: var(--jade); background: var(--ink); border-color: var(--line-2);
+  }
+  .inst .install[hidden] { display: none; }
+  .close .inst { align-items: center; }
+  .close .inst-tabs { align-self: flex-start; }
   .install:hover { border-color: var(--jade); background: #0b1512; }
   .install .p { color: var(--jade-deep); }
   .install .c { color: var(--white); overflow-wrap: anywhere; }
@@ -687,16 +702,22 @@
       when something drops. The live dashboard, alerts and MCP server are free.
     </p>
     <div class="cta">
-      <button class="install" onclick="cp(this)">
-        <span class="p">$</span>
-        <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
-        <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-      </button>
-      <button class="install" onclick="cp(this)">
-        <span class="p">$</span>
-        <span class="c">brew install mehfuzh/tap/anacraft</span>
-        <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-      </button>
+      <div class="inst">
+        <div class="inst-tabs" role="tablist">
+          <button role="tab" data-k="brew" aria-selected="true">Homebrew</button>
+          <button role="tab" data-k="curl" aria-selected="false">curl</button>
+        </div>
+        <button class="install" data-k="brew" onclick="cp(this)">
+          <span class="p">$</span>
+          <span class="c">brew install mehfuzh/tap/anacraft</span>
+          <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
+        </button>
+        <button class="install" data-k="curl" hidden onclick="cp(this)">
+          <span class="p">$</span>
+          <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
+          <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
+        </button>
+      </div>
       
       <div class="flow">
         <span class="n on">free</span><span class="n">open source</span><span class="n">macOS · Linux · Windows</span><span class="n">no Google Cloud project</span>
@@ -1212,16 +1233,22 @@
   <div class="wrap">
     <h2>Your analytics, always on.</h2>
     <div class="cta">
-      <button class="install" onclick="cp(this)">
-        <span class="p">$</span>
-        <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
-        <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-      </button>
-      <button class="install" onclick="cp(this)">
-        <span class="p">$</span>
-        <span class="c">brew install mehfuzh/tap/anacraft</span>
-        <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
-      </button>
+      <div class="inst">
+        <div class="inst-tabs" role="tablist">
+          <button role="tab" data-k="brew" aria-selected="true">Homebrew</button>
+          <button role="tab" data-k="curl" aria-selected="false">curl</button>
+        </div>
+        <button class="install" data-k="brew" onclick="cp(this)">
+          <span class="p">$</span>
+          <span class="c">brew install mehfuzh/tap/anacraft</span>
+          <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
+        </button>
+        <button class="install" data-k="curl" hidden onclick="cp(this)">
+          <span class="p">$</span>
+          <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
+          <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -1254,6 +1281,24 @@
       setTimeout(function () { el.classList.remove('done'); }, 1600);
     });
   }
+  // The install tabs: both groups follow one choice, and it is remembered.
+  (function () {
+    function pick(k) {
+      document.querySelectorAll('.inst').forEach(function (g) {
+        g.querySelectorAll('.inst-tabs button').forEach(function (b) {
+          b.setAttribute('aria-selected', b.dataset.k === k ? 'true' : 'false');
+        });
+        g.querySelectorAll('.install[data-k]').forEach(function (b) {
+          b.hidden = b.dataset.k !== k;
+        });
+      });
+      try { localStorage.setItem('install', k); } catch (e) {}
+    }
+    document.querySelectorAll('.inst-tabs button').forEach(function (b) {
+      b.addEventListener('click', function () { pick(b.dataset.k); });
+    });
+    try { var saved = localStorage.getItem('install'); if (saved) pick(saved); } catch (e) {}
+  })();
   (function () {
     var DEFAULT = 'osaka-jade';
     var term = document.getElementById('term');
