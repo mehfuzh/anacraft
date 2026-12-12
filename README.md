@@ -74,8 +74,8 @@ screen that walks you through the rest:
 Beside the fixes, **What moved** compares yesterday with the site's own 28-day
 normal: drops, spikes, a conversion that went silent, and the channel behind
 each move. While the screen is open it checks again every 30 minutes, and it
-re-audits once a week. After `craft slack --install`, new alerts and every new
-audit are also posted to your Slack channel.
+re-audits once a week. After `craft slack --install`, `m` posts the audit and
+what moved to your Slack channel. It only posts when you press `m`.
 
 Not signed in yet? Press `d` on the first screen to see it on sample data.
 

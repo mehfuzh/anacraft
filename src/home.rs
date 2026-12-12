@@ -4,8 +4,9 @@
 //! choose the site (or set a new one up), say yes to Claude once, and from
 //! then on the same screen shows the site's score, what is missing, what to
 //! do about it, and what moved since its normal. While it is up it checks the
-//! numbers again every half hour and re-audits once a week, and posts both to
-//! Slack when `craft slack --install` has given it somewhere to post.
+//! numbers again every half hour and re-audits once a week. It posts both to
+//! Slack when `m` is pressed and `craft slack --install` has given it
+//! somewhere to post: it never posts on its own.
 //!
 //! The steps that need a browser (Google's sign-in, Stripe, Google's
 //! permission to create a property) leave the screen for the terminal they
@@ -22,7 +23,7 @@ use ratatui::widgets::{Block, Clear, List, ListItem, ListState, Paragraph, Wrap}
 use ratatui::DefaultTerminal;
 
 use crate::auth::Tokens;
-use crate::cmo::{Exit, Home, Saved, Site, View};
+use crate::cmo::{Exit, Home, Site, View};
 use crate::config::Config;
 use crate::ga::Ga;
 use crate::theme::{self, glyph, ore};
@@ -183,9 +184,6 @@ async fn watch_loop(
                     Some(Ok(saved)) => {
                         crate::cmo::keep(&id, &saved);
                         credits = Some(saved.answer.credits.clone());
-                        if let Some(err) = post_audit(&saved).await {
-                            notice = Some(err);
-                        }
                         kept = Some(saved);
                     }
                     Some(Err(e)) => notice = Some(format!("{title}: {e}")),
@@ -234,7 +232,7 @@ async fn watch_loop(
             notice: notice.take(),
             back: false,
             home: Some(Home {
-                moved: Some(this_moved),
+                moved: Some(this_moved.clone()),
                 due: checked + WATCH_EVERY,
                 slack: crate::slack::Install::load().map(|i| i.destination()),
                 sample,
@@ -354,6 +352,17 @@ async fn watch_loop(
                 }
             }
             Leave::Remove(_) => {}
+            Leave::Post => {
+                let audit = last.as_ref().is_some_and(|v| !v.demo);
+                let said = working(
+                    terminal,
+                    "SLACK",
+                    "Posting the audit and what moved",
+                    async { Ok(post_now(&id, Some(&this_moved), audit).await) },
+                )
+                .await??;
+                notice = Some(said);
+            }
             // The dashboard takes the terminal over itself; q there comes back.
             Leave::Dashboard => {
                 let cfg = Config::load()?;
@@ -397,6 +406,7 @@ enum Leave {
     AddSite,
     Remove(usize),
     Dashboard,
+    Post,
 }
 
 /// The CMO screen, with the two keys only the home has: `u` to subscribe
@@ -411,6 +421,7 @@ fn show(terminal: &mut DefaultTerminal, view: &mut View, can_subscribe: bool) ->
             Exit::Home('u') if can_subscribe => Leave::Subscribe,
             Exit::Home('n') => Leave::AddSite,
             Exit::Home('d') => Leave::Dashboard,
+            Exit::Home('m') => Leave::Post,
             Exit::Home(_) => continue,
             Exit::Remove(i) => Leave::Remove(i),
         });
@@ -452,14 +463,29 @@ async fn demo(terminal: &mut DefaultTerminal) -> Result<()> {
     Ok(())
 }
 
-/// Post a new audit to Slack when there is an install. The error, if any, is
-/// for the screen to say.
-async fn post_audit(saved: &Saved) -> Option<String> {
-    let install = crate::slack::Install::load()?;
-    crate::watch::post(&install.webhook_url, &crate::cmo::as_slack(saved))
-        .await
-        .err()
-        .map(|e| format!("Slack post failed: {e}"))
+/// `m`: post what is on the screen to Slack, the audit and what moved,
+/// because somebody asked to. Nothing posts on its own. The answer is a
+/// line for the screen.
+async fn post_now(id: &str, moved: Option<&crate::watch::Moved>, audit: bool) -> String {
+    let Some(install) = crate::slack::Install::load() else {
+        return "Slack is off · craft slack --install sets it up".into();
+    };
+    let mut posts = Vec::new();
+    if let Some(alerts) = moved.and_then(|m| m.slack.clone()) {
+        posts.push(alerts);
+    }
+    if let Some(saved) = audit.then(|| crate::cmo::saved(id)).flatten() {
+        posts.push(crate::cmo::as_slack(&saved));
+    }
+    if posts.is_empty() {
+        return "nothing to post yet: no audit, and nothing moved".into();
+    }
+    for post in &posts {
+        if let Err(e) = crate::watch::post(&install.webhook_url, post).await {
+            return format!("Slack post failed: {e}");
+        }
+    }
+    format!("posted to {}", install.destination())
 }
 
 /// Anacrafter, paid for in the browser while a box here waits for Stripe to

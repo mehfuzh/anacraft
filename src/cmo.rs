@@ -909,7 +909,7 @@ pub struct Home {
     pub moved: Option<crate::watch::Moved>,
     /// When the screen hands back for the next watch pass.
     pub due: std::time::Instant,
-    /// Where alerts and new audits are posted, if Slack is installed.
+    /// Where `m` posts the audit and what moved, if Slack is installed.
     pub slack: Option<String>,
     /// A sample audit on screen in place of one of the person's own, and why.
     pub sample: Option<String>,
@@ -924,7 +924,7 @@ pub enum Exit {
     /// The CMO home's timer ran out: check what moved, then show again.
     Tick,
     /// A key only the CMO home answers: `u` subscribe, `n` a new site, `d`
-    /// the dashboard.
+    /// the dashboard, `m` post to Slack.
     Home(char),
     /// `d` on a site in the CMO home's site list: delete it, in GA4 too.
     Remove(usize),
@@ -1140,7 +1140,7 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                     let _ = cfg.save();
                 }
             }
-            KeyCode::Char(c @ ('u' | 'n' | 'd'))
+            KeyCode::Char(c @ ('u' | 'n' | 'd' | 'm'))
                 if view.home.is_some() && !view.property.is_empty() =>
             {
                 break Exit::Home(c)
@@ -1886,13 +1886,10 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
         spans.extend(slot("n", "new site"));
     }
     if let Some(home) = &view.home {
-        spans.extend(slot(
-            "slack",
-            &match &home.slack {
-                Some(to) => format!(" → {to}"),
-                None => " off · craft slack --install".into(),
-            },
-        ));
+        match &home.slack {
+            Some(to) => spans.extend(slot("m", &format!("post → {to}"))),
+            None => spans.extend(slot("slack", " off · craft slack --install")),
+        }
     }
     spans.extend(slot("g", ""));
     spans.push(item(agent_label(&view.agent).to_string()));
@@ -2065,10 +2062,7 @@ fn draw_moved(frame: &mut Frame, area: Rect, home: &Home) {
             }
         }
     }
-    let mut caption = format!("checks again in {next} min");
-    if let Some(posted) = home.moved.as_ref().and_then(|m| m.posted.as_deref()) {
-        caption = format!("{posted} · {caption}");
-    }
+    let caption = format!("checks again in {next} min");
     frame.render_widget(
         Paragraph::new(lines).block(
             crate::ui::framed(&title, "", ore::redstone())
