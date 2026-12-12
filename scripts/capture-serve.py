@@ -27,7 +27,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-WIDTH, HEIGHT, SCALE = 390, 844, 2  # iPhone 14-class viewport, retina
+WIDTH, HEIGHT, SCALE = 390, 780, 2  # iPhone-class viewport minus browser chrome, retina
 PORT = 8731
 TOKEN = "capture-serve-token"
 
@@ -186,6 +186,17 @@ def main():
                             {"expression": "document.title", "returnByValue": True})
             if "G-DEMO1A2B3C4D" not in title["result"]["value"]:
                 sys.exit(f"landed on the wrong page: {title['result']['value']!r}")
+
+            # The tag screen is meant to fit a phone without scrolling — the
+            # prompt box scrolls inside itself, the page must not. Fail here
+            # rather than ship a picture (and a page) that makes people scroll.
+            height = dt.call("Runtime.evaluate",
+                             {"expression": "document.documentElement.scrollHeight",
+                              "returnByValue": True})["result"]["value"]
+            if height > HEIGHT:
+                sys.exit(f"the tag page scrolls on a phone: {height}pt tall, "
+                         f"screen is {HEIGHT}pt")
+            print(f"tag page fits the phone: {height}pt of {HEIGHT}pt")
 
             # The whole page, not just the viewport: captureBeyondViewport
             # takes everything below the fold without scrolling artifacts.

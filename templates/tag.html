@@ -1,6 +1,10 @@
 {% extends "layout.html" %}
 {% block title %}anacraft — {{ measurement_id }}{% endblock %}
 {% block pane %}
+{#- `tag` is the hook the stylesheet uses to make this one view fit a phone
+    screen: the shell's pitch above the card is for arriving, not for the
+    screen somebody copies from. -#}
+<div class="tag">
 <h2>Your tag is ready</h2>
 <div class="mid">{{ measurement_id }}</div>
 <div class="sub">{{ subtitle }}</div>
@@ -61,5 +65,6 @@
     <a class="lnk" href="/connect/{{ property_id }}?n={{ name_encoded }}">wire up an AI tool</a>
     {%- endif %}
   </div>
+</div>
 </div>
 {% endblock %}

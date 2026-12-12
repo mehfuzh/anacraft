@@ -1475,6 +1475,17 @@ mod tests {
     }
 
     #[test]
+    fn the_tag_screen_is_hooked_for_the_phone_layout() {
+        // The stylesheet fits this view to one phone screen by addressing
+        // `.tag` and hiding the shell's pitch around it. The hook is a class
+        // in a template, so nothing type-checks it — this does.
+        let tag = include_str!("../../templates/tag.html");
+        let css = include_str!("../../assets/serve.css");
+        assert!(tag.contains("<div class=\"tag\">"));
+        assert!(css.contains("body:has(.tag)"));
+    }
+
+    #[test]
     fn the_tag_is_one_block_shown_two_ways() {
         let prompt = crate::configure::tag_prompt("G-1A2BCD345E");
         let snippet = crate::configure::tag_snippet(crate::configure::MEASUREMENT_ID);

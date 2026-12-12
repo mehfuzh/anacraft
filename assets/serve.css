@@ -402,6 +402,36 @@ a.bin { display: inline-block; }
   .row .bin { padding: 6px 10px 12px 8px; }
 }
 
+/* The tag screen is the one view meant to be *used* on a phone, not read
+   about: somebody stands in front of it to copy one block. So on a phone it
+   gives up the shell's pitch — the h1 and lede above the card are the site's
+   front door, and the card already says what it is — and tightens its own
+   rhythm until the whole thing fits one screen. The prompt box keeps its
+   internal scroll: a thousand points of agent instructions belong in a box,
+   not in the page. */
+@media (max-width: 560px) {
+  body:has(.tag) { padding: 18px 14px 20px; }
+  body:has(.tag) h1,
+  body:has(.tag) .lede { display: none; }
+  /* The wordmark goes too: the card's own head already says "ga4 tag",
+     and a brand row is 53pt of a 780pt screen. */
+  body:has(.tag) .brand { display: none; }
+  body:has(.tag) .card { margin-top: 0; }
+  body:has(.tag) .body { padding: 16px 16px; }
+  .tag .mid { margin-top: 10px; }
+  .tag .tabs { margin-top: 14px; }
+  .tag pre { padding: 14px; max-height: 240px; }
+  .tag .fine { margin-top: 10px; line-height: 1.7; }
+  .tag .next { margin-top: 14px; padding-top: 12px; }
+  .tag .next p { margin-top: 6px; }
+  .tag .next .cmd { margin-top: 8px; padding: 8px 12px; }
+  .tag .acts { margin-top: 12px; gap: 8px 14px; }
+  /* The footer keeps the palette chips — they do something — and drops
+     the endpoints sentence, which is reading, not using. */
+  body:has(.tag) footer { margin-top: 12px; }
+  body:has(.tag) footer > span { display: none; }
+}
+
 .empty { padding: 16px 8px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
 
 label {
