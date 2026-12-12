@@ -926,7 +926,7 @@ pub enum Exit {
     /// A key only the CMO home answers: `u` subscribe, `n` a new site, `d`
     /// the dashboard.
     Home(char),
-    /// `d` on a site in the CMO home's site list: take it off the list.
+    /// `d` on a site in the CMO home's site list: delete it, in GA4 too.
     Remove(usize),
     /// A site chosen from the list, by its place in `View::sites`.
     Pick(usize),
@@ -1178,7 +1178,7 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
 /// when, or that it has not been audited and what one costs.
 fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
     let title = if view.home.is_some() {
-        "SITES · d removes one from craft"
+        "SITES · d deletes one, here and in GA4"
     } else {
         "SITES"
     };

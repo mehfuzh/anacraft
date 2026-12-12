@@ -283,14 +283,48 @@ async fn watch_loop(
                     .find(&gone)
                     .map(|p| p.display())
                     .unwrap_or_else(|| format!("property {gone}"));
-                let yes = confirm(
+                let yes = type_to_confirm(
                     terminal,
-                    "REMOVE A SITE",
+                    "DELETE A SITE",
                     &format!(
-                        "Remove {name} from craft? It stays in Google Analytics, with its data, \
-                         and n adds it back."
+                        "Delete {name} from craft and from Google Analytics? The property goes \
+                         to your Analytics account's trash: restorable from the GA4 console for \
+                         35 days, then deleted with all its data by Google."
                     ),
+                    &name,
                 )?;
+                let yes = yes
+                    && {
+                        let deleted = working(
+                        terminal,
+                        "DELETE A SITE",
+                        &format!("Moving {name} to the Analytics trash · approve it with Google if the browser asks"),
+                        async {
+                            ga.auth()
+                                .ensure_scope(
+                                    crate::auth::SCOPE_EDIT,
+                                    &format!("deleting {name} needs permission to change your Analytics account"),
+                                )
+                                .await?
+                                .show(&crate::auth::GRANTED);
+                            ga.delete_property(&gone).await
+                        },
+                    )
+                    .await?;
+                        match deleted {
+                            Ok(()) => true,
+                            // Google first, then here: a site Google still has
+                            // stays on the list.
+                            Err(e) => {
+                                message(
+                                    terminal,
+                                    "DELETE A SITE",
+                                    &format!("{name} was not deleted: {e:#}"),
+                                )?;
+                                false
+                            }
+                        }
+                    };
                 if yes {
                     let mut cfg = Config::load()?;
                     cfg.remove(&gone);
@@ -313,7 +347,9 @@ async fn watch_loop(
                         if index > i || index >= rotation.len() {
                             index = index.saturating_sub(1);
                         }
-                        notice = Some(format!("{name} removed from craft"));
+                        notice = Some(format!(
+                            "{name} deleted · in the Analytics trash for 35 days"
+                        ));
                     }
                 }
             }
@@ -895,33 +931,80 @@ fn pick(terminal: &mut DefaultTerminal, title: &str, items: &[String]) -> Result
     }
 }
 
-/// A yes or no. Only `y` is yes.
-fn confirm(terminal: &mut DefaultTerminal, title: &str, text: &str) -> Result<bool> {
-    terminal.draw(|frame| {
-        ground(frame);
-        let lines = vec![
-            Line::from(Span::styled(
-                text.to_string(),
-                Style::default().fg(theme::fg()),
-            )),
-            Line::from(""),
-            hotkeys(&[("y", "remove"), ("n", "keep it")]),
-        ];
-        let rect = centered(frame.area(), 70, 8);
-        frame.render_widget(Clear, rect);
-        frame.render_widget(
-            Paragraph::new(lines).wrap(Wrap { trim: false }).block(
-                crate::ui::framed(title, "", ore::gold())
-                    .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
-            ),
-            rect,
-        );
-    })?;
+/// A destructive yes: the site's name, typed. Esc is no.
+fn type_to_confirm(
+    terminal: &mut DefaultTerminal,
+    title: &str,
+    text: &str,
+    expected: &str,
+) -> Result<bool> {
+    let mut typed = String::new();
+    let mut missed = false;
     loop {
-        if let Event::Key(key) = event::read()? {
-            if key.kind == KeyEventKind::Press {
-                return Ok(matches!(key.code, KeyCode::Char('y') | KeyCode::Char('Y')));
+        terminal.draw(|frame| {
+            ground(frame);
+            let mut lines = vec![
+                Line::from(Span::styled(
+                    text.to_string(),
+                    Style::default().fg(theme::fg()),
+                )),
+                Line::from(""),
+                Line::from(Span::styled(
+                    format!("Type {expected} to delete it:"),
+                    Style::default().fg(ore::stone()),
+                )),
+                Line::from(vec![
+                    Span::styled("› ", Style::default().fg(ore::redstone())),
+                    Span::styled(
+                        typed.clone(),
+                        Style::default()
+                            .fg(theme::fg())
+                            .add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled("█", Style::default().fg(theme::accent())),
+                ]),
+                Line::from(""),
+                hotkeys(&[("enter", "delete"), ("esc", "keep it")]),
+            ];
+            if missed {
+                lines.insert(
+                    4,
+                    Line::from(Span::styled(
+                        "That is not the name; nothing was deleted.",
+                        Style::default().fg(ore::redstone()),
+                    )),
+                );
             }
+            let rect = centered(frame.area(), 76, 14);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                    crate::ui::framed(title, "", ore::redstone())
+                        .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+                ),
+                rect,
+            );
+        })?;
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        match key.code {
+            KeyCode::Esc => return Ok(false),
+            KeyCode::Enter if typed.trim().eq_ignore_ascii_case(expected.trim()) => {
+                return Ok(true);
+            }
+            KeyCode::Enter => {
+                missed = true;
+                typed.clear();
+            }
+            KeyCode::Backspace => {
+                typed.pop();
+            }
+            KeyCode::Char(c) => typed.push(c),
+            _ => {}
         }
     }
 }
