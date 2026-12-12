@@ -901,7 +901,7 @@ fn print_next(host: &str) {
 }
 
 /// Remember the property, and open on it from now on.
-fn save(id: &str, host: &str) -> Result<()> {
+pub(crate) fn save(id: &str, host: &str) -> Result<()> {
     let mut cfg = Config::load()?;
     cfg.upsert(id, Some(host.to_string()));
     cfg.save()

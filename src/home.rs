@@ -515,24 +515,7 @@ async fn choose_property(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool
         match choice {
             None => return Ok(false),
             Some(0) => {
-                let Some(domain) = ask_domain(terminal)? else {
-                    continue;
-                };
-                outside(terminal, || async {
-                    crate::configure::run(
-                        &domain,
-                        crate::configure::Options {
-                            account: None,
-                            timezone: None,
-                            currency: "USD".into(),
-                        },
-                    )
-                    .await
-                })
-                .await?;
-                // configure saved it as the default when it worked.
-                let cfg = Config::load()?;
-                if cfg.active_property().is_some() {
+                if new_site(terminal, ga).await? {
                     return Ok(true);
                 }
             }
@@ -543,6 +526,287 @@ async fn choose_property(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool
                 cfg.active = Some(p.id.clone());
                 cfg.save()?;
                 return Ok(true);
+            }
+        }
+    }
+}
+
+/// "＋ Set up a new site", without leaving the screen: the address, the
+/// plan, the Analytics account when there is more than one, Google's
+/// permission in the browser while a box here waits, and then the tag, ready
+/// to copy. `true` when the site is set up and saved as the default.
+async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
+    let Some(domain) = ask_domain(terminal)? else {
+        return Ok(false);
+    };
+    let host = match crate::configure::host_of(&domain) {
+        Ok(host) => host,
+        Err(e) => return message(terminal, "2 · A NEW SITE", &e.to_string()).map(|_| false),
+    };
+
+    // Creating a property is Anacrafter's; paying is Stripe's page.
+    if crate::license::sync(&Config::load()?).await.is_none() {
+        let key = setup(
+            terminal,
+            1,
+            &format!(
+                "Setting up {host} is part of Anacrafter, {}. Subscribe in the browser, then come back.",
+                crate::license::Tier::Basic.monthly()
+            ),
+            &[("u", "subscribe"), ("esc", "back")],
+        )?;
+        if key != KeyCode::Char('u') {
+            return Ok(false);
+        }
+        outside(terminal, || async { crate::cmd_subscribe(false).await }).await?;
+        if crate::license::sync(&Config::load()?).await.is_none() {
+            return Ok(false);
+        }
+    }
+
+    // Which Analytics account, when the login can see more than one.
+    let accounts = working(
+        terminal,
+        &host,
+        "Reading your Analytics accounts",
+        ga.accounts(),
+    )
+    .await?;
+    let account = match accounts {
+        Err(e) => return message(terminal, "2 · A NEW SITE", &e.to_string()).map(|_| false),
+        Ok(list) if list.len() > 1 => {
+            let names: Vec<String> = list
+                .iter()
+                .map(|a| format!("{}  {}", a.name, a.id))
+                .collect();
+            match pick(terminal, "WHICH ANALYTICS ACCOUNT?", &names)? {
+                Some(i) => Some(list[i].id.clone()),
+                None => return Ok(false),
+            }
+        }
+        Ok(_) => None,
+    };
+
+    let opts = crate::configure::Options {
+        account,
+        timezone: None,
+        currency: "USD".into(),
+    };
+    let made = working(
+        terminal,
+        &host,
+        "Creating the property and its web stream · approve it with Google in the browser",
+        crate::configure::setup(ga, &host, opts, crate::configure::Consent::Ask),
+    )
+    .await?;
+    // The consent step writes a line or two to the terminal under the screen.
+    terminal.clear()?;
+    let made = match made {
+        Ok(made) => made,
+        Err(e) => return message(terminal, "2 · A NEW SITE", &format!("{e:#}")).map(|_| false),
+    };
+    crate::configure::save(&made.property.id, &host)?;
+    let mut cfg = Config::load()?;
+    cfg.active = Some(made.property.id.clone());
+    cfg.save()?;
+
+    show_tag(terminal, &host, &made)?;
+    Ok(true)
+}
+
+/// Run `work` with a box on screen saying what it is doing.
+async fn working<T>(
+    terminal: &mut DefaultTerminal,
+    host: &str,
+    what: &str,
+    work: impl std::future::Future<Output = Result<T>>,
+) -> Result<Result<T>> {
+    tokio::pin!(work);
+    let started = Instant::now();
+    loop {
+        tokio::select! {
+            done = &mut work => return Ok(done),
+            _ = tokio::time::sleep(Duration::from_millis(100)) => {
+                let spin = glyph::SPINNER[(started.elapsed().as_millis() / 80) as usize % glyph::SPINNER.len()];
+                terminal.draw(|frame| {
+                    ground(frame);
+                    let lines = vec![Line::from(vec![
+                        Span::styled(format!("{spin} "), Style::default().fg(theme::bright()).add_modifier(Modifier::BOLD)),
+                        Span::styled(what.to_string(), Style::default().fg(theme::fg())),
+                    ])];
+                    let rect = centered(frame.area(), 76, 5);
+                    frame.render_widget(Clear, rect);
+                    frame.render_widget(
+                        Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                            crate::ui::framed(&format!("SETTING UP {}", host.to_uppercase()), "", theme::accent())
+                                .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+                        ),
+                        rect,
+                    );
+                })?;
+            }
+        }
+    }
+}
+
+/// The tag, on screen: `c` copies it, Enter goes on to the audit.
+fn show_tag(
+    terminal: &mut DefaultTerminal,
+    host: &str,
+    made: &crate::configure::Setup,
+) -> Result<()> {
+    let snippet = crate::configure::tag_snippet(&made.stream.measurement_id);
+    let said = match made.action {
+        crate::configure::SetupAction::Reused => format!(
+            "{host} is already measured by {} ({}). Nothing was created; here is its tag again.",
+            made.property.name, made.property.id
+        ),
+        _ => format!(
+            "Created property {} and web stream {} for {host}.",
+            made.property.id, made.stream.measurement_id
+        ),
+    };
+    let mut copied: Option<bool> = None;
+    loop {
+        terminal.draw(|frame| {
+            ground(frame);
+            let mut lines = vec![
+                Line::from(Span::styled(
+                    said.clone(),
+                    Style::default().fg(ore::emerald()),
+                )),
+                Line::from(""),
+                Line::from(Span::styled(
+                    "Paste this in the <head> of every page, once:",
+                    Style::default()
+                        .fg(theme::fg())
+                        .add_modifier(Modifier::BOLD),
+                )),
+                Line::from(""),
+            ];
+            for l in snippet.lines() {
+                lines.push(Line::from(Span::styled(
+                    l.to_string(),
+                    Style::default().fg(ore::gold()),
+                )));
+            }
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled(
+                "The first visits show up within a minute; the audit reads what has arrived.",
+                Style::default().fg(ore::stone()),
+            )));
+            lines.push(Line::from(""));
+            let mut keys = hotkeys(&[("c", "copy the tag"), ("enter", "continue")]);
+            match copied {
+                Some(true) => keys.spans.push(Span::styled(
+                    "✓ copied",
+                    Style::default().fg(ore::emerald()),
+                )),
+                Some(false) => keys.spans.push(Span::styled(
+                    "sent to the terminal's clipboard",
+                    Style::default().fg(ore::stone()),
+                )),
+                None => {}
+            }
+            lines.push(keys);
+            let rect = centered(frame.area(), 96, lines.len() as u16 + 4);
+            frame.render_widget(Clear, rect);
+            frame.render_widget(
+                Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                    crate::ui::framed("YOUR TAG", "", ore::emerald())
+                        .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+                ),
+                rect,
+            );
+        })?;
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        match key.code {
+            KeyCode::Char('c') => copied = Some(crate::ui::to_clipboard(&snippet)),
+            KeyCode::Enter | KeyCode::Esc | KeyCode::Char('q') => return Ok(()),
+            _ => {}
+        }
+    }
+}
+
+/// A short list to choose from. `None` is Esc.
+fn pick(terminal: &mut DefaultTerminal, title: &str, items: &[String]) -> Result<Option<usize>> {
+    let mut state = ListState::default().with_selected(Some(0));
+    let n = items.len();
+    loop {
+        terminal.draw(|frame| {
+            ground(frame);
+            let rows: Vec<ListItem> = items
+                .iter()
+                .map(|t| {
+                    ListItem::new(Line::from(Span::styled(
+                        t.clone(),
+                        Style::default().fg(theme::fg()),
+                    )))
+                })
+                .collect();
+            let rect = centered(frame.area(), 70, n as u16 + 2);
+            frame.render_widget(Clear, rect);
+            let list = List::new(rows)
+                .block(crate::ui::framed(title, "", ore::gold()))
+                .highlight_style(
+                    Style::default()
+                        .bg(theme::bg_lift())
+                        .add_modifier(Modifier::BOLD),
+                )
+                .highlight_symbol("▶ ");
+            frame.render_stateful_widget(list, rect, &mut state);
+        })?;
+        let Event::Key(key) = event::read()? else {
+            continue;
+        };
+        if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') => return Ok(None),
+            KeyCode::Down | KeyCode::Char('j') => {
+                state.select(state.selected().map(|i| (i + 1) % n))
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                state.select(state.selected().map(|i| (i + n - 1) % n))
+            }
+            KeyCode::Enter => return Ok(state.selected()),
+            _ => {}
+        }
+    }
+}
+
+/// Say something and wait for a key.
+fn message(terminal: &mut DefaultTerminal, title: &str, text: &str) -> Result<()> {
+    terminal.draw(|frame| {
+        ground(frame);
+        let lines = vec![
+            Line::from(Span::styled(
+                text.to_string(),
+                Style::default().fg(theme::fg()),
+            )),
+            Line::from(""),
+            hotkeys(&[("any key", "back")]),
+        ];
+        let rect = centered(frame.area(), 76, 10);
+        frame.render_widget(Clear, rect);
+        frame.render_widget(
+            Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                crate::ui::framed(title, "", ore::redstone())
+                    .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+            ),
+            rect,
+        );
+    })?;
+    loop {
+        if let Event::Key(key) = event::read()? {
+            if key.kind == KeyEventKind::Press {
+                return Ok(());
             }
         }
     }
@@ -572,7 +836,7 @@ fn ask_domain(terminal: &mut DefaultTerminal) -> Result<Option<String>> {
                 ]),
                 Line::from(""),
                 Line::from(Span::styled(
-                    "Creating a property is part of Anacrafter; Google asks for permission first.",
+                    "Google asks for permission in the browser; the tag shows up here.",
                     Style::default().fg(ore::stone()),
                 )),
                 Line::from(""),
