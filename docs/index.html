@@ -377,6 +377,9 @@
   .hero:has(+ .hero-dash) .lede { margin-top: 18px; max-width: 64ch; }
   .hero:has(+ .hero-dash) .cta { margin-top: 26px; }
   .hero:has(+ .hero-dash) .cta .flow { width: auto; margin-top: 0; }
+  /* The chips line up with the install line, not with the tabs over it. */
+  .hero:has(+ .hero-dash) .cta { align-items: flex-end; }
+  .hero:has(+ .hero-dash) .cta .flow { margin-bottom: 5px; }
   .dashview.hero-dash { padding-top: 0; border-top: 0; }
   .feat {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px;
