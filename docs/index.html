@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>anacraft — your AI CMO for Google Analytics</title>
+<title>anacraft — your AI CMO, in your terminal</title>
 <meta name="description" content="Meet your AI CMO. Run craft, pick your site, and Claude reads your Google Analytics and your pages to say what is missing and what to do next, beside what moved since yesterday, with Slack alerts when something drops.">
 <meta name="keywords" content="Google Analytics expert, GA4 consultant, Google Analytics consultant, GA4 audit, audit Google Analytics, configure Google Analytics, set up GA4, create GA4 property, GA4 measurement id, gtag snippet, GA4 CLI, GA4 dashboard, GA4 terminal dashboard, Google Analytics 4, Google Analytics CLI, analytics TUI, GA4 MCP server">
 <link rel="canonical" href="https://anacraft.dev/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/">
-<meta property="og:title" content="anacraft — Meet your AI CMO.">
+<meta property="og:title" content="anacraft — Meet your AI CMO, in your terminal.">
 <meta property="og:description" content="Meet your AI CMO. Run craft, pick your site, and Claude reads your Google Analytics and your pages to say what is missing and what to do next, beside what moved since yesterday, with Slack alerts when something drops.">
 <meta property="og:image" content="https://anacraft.dev/dash.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -300,6 +300,8 @@
     letter-spacing: -.045em; color: var(--white); max-width: 15ch;
   }
   h1 em { font-style: normal; color: var(--jade); }
+  /* The second half of the headline: where it lives, said quieter. */
+  h1 .tail { display: block; font-size: .5em; color: var(--dim); letter-spacing: -.01em; margin-top: .25em; }
   .lede {
     margin-top: 26px; max-width: 52ch; font-size: 17px; color: var(--dim);
   }
@@ -308,7 +310,7 @@
   .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 38px; }
   .install {
     display: inline-flex; align-items: center; gap: 14px; max-width: 100%;
-    text-align: left; flex-wrap: wrap; row-gap: 4px;
+    text-align: left; flex-wrap: nowrap;
     background: var(--ink); border: 1px solid var(--line-2);
     border-radius: 0; padding: 13px 16px; cursor: pointer;
     font-family: var(--mono); font-size: 13.5px;
@@ -326,7 +328,12 @@
   @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
   .install:hover { border-color: var(--jade); background: #0b1512; }
   .install .p { color: var(--jade-deep); }
-  .install .c { color: var(--white); overflow-wrap: anywhere; }
+  /* One line always, the copy icon at its end: on a narrow screen the
+     command scrolls inside the box rather than breaking it in two. */
+  .install .c { color: var(--white); white-space: nowrap; overflow-x: auto; min-width: 0;
+    scrollbar-width: none; }
+  .install .c::-webkit-scrollbar { display: none; }
+  .install .copy { flex: none; }
   .install .copy {
     display: inline-flex; align-items: center; color: var(--dim);
     border-left: 1px solid var(--line-2); padding-left: 12px;
@@ -651,7 +658,7 @@
     .hero { padding: 64px 0 40px; }
     section { padding: 60px 0; }
     .close { padding: 76px 0; }
-    .install { font-size: 12px; padding: 12px 14px; gap: 10px; }
+    .install { font-size: 11px; padding: 12px 12px; gap: 8px; }
     .dash-head { gap: 12px; }
     .code { font-size: 11.5px; padding: 18px 16px; }
     /* A phone gets the commands and not the sample output: the output is
@@ -695,7 +702,7 @@
   <div class="wrap hero-in">
    <div class="hero-say">
     <div class="eyebrow">Google Analytics · Claude</div>
-    <h1>Meet your <em>AI CMO.</em></h1>
+    <h1>Meet your <em>AI CMO</em> <span class="tail">in your terminal.</span></h1>
     <p class="lede">
       Run <b>craft</b> and pick your site. Claude tells you what is missing and what to do next,
       beside what moved since yesterday — on <b>one screen</b>, and in Slack when something drops.
