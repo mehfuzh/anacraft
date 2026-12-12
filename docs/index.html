@@ -384,6 +384,32 @@
   .hero:has(+ .hero-dash) h1 { font-size: clamp(34px, 6vw, 68px); max-width: none; }
   .hero:has(+ .hero-dash) .lede { margin-top: 18px; max-width: 64ch; }
   .hero:has(+ .hero-dash) .cta { margin-top: 26px; }
+  /* The hero's right half on a wide screen: what the CMO posts to Slack
+     when something moves, with the demo's own numbers. */
+  .hero-post { display: none; }
+  @media (min-width: 1080px) {
+    .hero-in { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 56px; align-items: center; }
+    .hero-post { display: block; background: var(--ink); border: 1px solid var(--line-2);
+      font-size: 13.5px; line-height: 1.45; }
+  }
+  .pc-chan { font-family: var(--mono); font-size: 12px; color: var(--dim);
+    padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .pc-msg { display: flex; gap: 12px; padding: 16px; }
+  .pc-av { flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+    background: #13221d; color: var(--jade); font-size: 17px; }
+  .pc-body { min-width: 0; }
+  .pc-who { color: var(--white); }
+  .pc-who span { font-size: 9.5px; color: var(--dim); border: 1px solid var(--line-2);
+    padding: 0 4px; margin-left: 3px; vertical-align: 2px; }
+  .pc-who i { font-style: normal; font-size: 12px; color: var(--dim); margin-left: 4px; }
+  .pc-card { margin-top: 10px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line-2); color: var(--fg); }
+  .pc-card.down { border-left-color: #e05d5d; }
+  .pc-card.warn { border-left-color: #ecb22e; }
+  .pc-card b { color: var(--white); font-weight: 600; }
+  .pc-card p { margin: 4px 0 0; color: var(--dim); }
+  .pc-card .fix { color: var(--fg); }
+  .pc-card .more { font-size: 12px; }
+  .pc-card code { font-family: var(--mono); color: var(--jade); font-size: .95em; }
   .dashview.hero-dash { padding-top: 0; border-top: 0; }
   .feat {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px;
@@ -720,6 +746,25 @@
       <a href="/pricing.html">Pricing: $2.99 a month →</a>
     </p>
    </div>
+   <aside class="hero-post" aria-label="What craft posts to Slack">
+    <div class="pc-chan"># marketing</div>
+    <div class="pc-msg">
+     <div class="pc-av">⛏</div>
+     <div class="pc-body">
+      <div class="pc-who"><b>craft</b> <span>APP</span> <i>9:02 AM</i></div>
+      <div class="pc-card down">
+       <b>Users fell 38% yesterday</b>
+       <p>412 against a normal 664 · mostly Organic Search, 96 against 331.</p>
+      </div>
+      <div class="pc-card warn">
+       <b>CMO audit · 64 / 100 · Needs work</b>
+       <p>Sign-ups are never marked as key events, so nothing that works can be told from what does not.</p>
+       <p class="fix"><b>1. Mark sign_up as a key event</b> · high impact, takes minutes</p>
+       <p class="more">contoso.example · 5 more in <code>craft</code></p>
+      </div>
+     </div>
+    </div>
+   </aside>
   </div>
 </header>
 
