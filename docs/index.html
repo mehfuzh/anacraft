@@ -1130,9 +1130,12 @@
     var tabs = document.querySelectorAll('.tabs button');
 
     var current = DEFAULT;
+    // Only the dashboard's own captures: the CMO screen in the hero comes in
+    // one palette, and hiding it for another left the hero an empty frame.
     function show() {
-      var name = document.querySelector('.dash[data-theme="' + current + '"]') ? current : DEFAULT;
-      document.querySelectorAll('.dash').forEach(function (p) {
+      if (!term) { return; }
+      var name = term.querySelector('.dash[data-theme="' + current + '"]') ? current : DEFAULT;
+      term.querySelectorAll('.dash').forEach(function (p) {
         p.hidden = p.dataset.theme !== name;
       });
     }
@@ -1147,7 +1150,7 @@
           var t = document.createElement('template');
           t.innerHTML = html;
           t.content.querySelectorAll('.plate').forEach(function (src) {
-            var dst = document.querySelector('.term-scroll .' + src.className.split(' ').join('.'));
+            var dst = term && term.querySelector('.term-scroll .' + src.className.split(' ').join('.'));
             if (dst) { dst.append.apply(dst, src.children); }
           });
         }).catch(function () {});
