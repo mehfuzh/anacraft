@@ -346,6 +346,12 @@
     font-family: var(--mono); font-size: 13px; color: var(--dim);
   }
   .flow .n { border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; color: var(--fg); }
+  /* The other ways in, under the install line, quieter than it. */
+  .cta { flex-direction: column; align-items: flex-start; }
+  .close .cta { align-items: center; }
+  .alt { font-size: 13px; color: var(--dim); margin: 0; }
+  .alt code { font-family: var(--mono); color: var(--fg); font-size: 12.5px; }
+  .alt a { color: var(--jade); }
   .hero .next { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; }
   .hero .next a { color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line-2); padding-bottom: 2px; }
   .hero .next a:hover { color: var(--jade); border-color: var(--jade); }
@@ -697,9 +703,10 @@
     <div class="cta">
       <button class="install" onclick="cp(this)">
         <span class="p">$</span>
-        <span class="c">brew install mehfuzh/tap/anacraft</span>
+        <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
         <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
       </button>
+      <p class="alt">Or with Homebrew: <code>brew install mehfuzh/tap/anacraft</code> · Windows: <a href="https://github.com/mehfuzh/anacraft/releases/latest">download from Releases</a></p>
     </div>
     <p class="next">
       <a href="/audit.html">How the audit scores a site →</a>
@@ -824,7 +831,7 @@
     <div class="sec-label">How it works</div>
     <h2>Three steps, <em>one screen.</em></h2>
     <div class="steps">
-      <div><b>1</b><h3>Install and run</h3><p><code>brew install mehfuzh/tap/anacraft</code>, then <code>craft</code>. It signs you in with Google.</p></div>
+      <div><b>1</b><h3>Install and run</h3><p>One line in the terminal, then <code>craft</code>. It signs you in with Google.</p></div>
       <div><b>2</b><h3>Pick your site</h3><p>One of your GA4 properties, or set a new one up — the tag is shown right there, ready to paste.</p></div>
       <div><b>3</b><h3>Do what it says</h3><p>A score out of 100 and the fixes ranked by what they are worth, each a prompt for Claude, Lovable or Cursor.</p></div>
     </div>
@@ -1089,9 +1096,10 @@
     <div class="cta">
       <button class="install" onclick="cp(this)">
         <span class="p">$</span>
-        <span class="c">brew install mehfuzh/tap/anacraft</span>
+        <span class="c">curl -fsSL https://anacraft.dev/install.sh | bash</span>
         <span class="copy" aria-label="Copy install command"><svg viewBox="0 0 16 16" aria-hidden="true"><g class="sheet"><rect x="5.9" y="5.9" width="8.2" height="8.2"/><path d="M10.4 3.4a1.5 1.5 0 0 0-1.5-1.5H3.4a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5"/></g><path class="tick" d="M3 8.6l3.2 3.2L13 4.8"/></svg></span>
       </button>
+      <p class="alt">Or with Homebrew: <code>brew install mehfuzh/tap/anacraft</code> · Windows: <a href="https://github.com/mehfuzh/anacraft/releases/latest">download from Releases</a></p>
     </div>
   </div>
 </div>

@@ -36,8 +36,8 @@ Key facts:
 
 ## Install
 
-- Homebrew (macOS and Linux): `brew install mehfuzh/tap/anacraft`
 - macOS and Linux: `curl -fsSL https://anacraft.dev/install.sh | bash`
+- Or with Homebrew: `brew install mehfuzh/tap/anacraft`
 - Windows: download the binary from https://github.com/mehfuzh/anacraft/releases and put it on your PATH
 - From source: `cargo install --git https://github.com/mehfuzh/anacraft`
 - Then run `craft`: it signs you in, picks the GA4 property and opens the CMO view. `craft dash --demo` shows the dashboard on synthetic data.

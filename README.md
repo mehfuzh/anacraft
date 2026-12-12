@@ -25,16 +25,7 @@
 
 ## Install
 
-**Homebrew (macOS / Linux)**
-
-```sh
-brew install mehfuzh/tap/anacraft
-```
-
-Installs `craft` (and `anacraft` beside it) from the release binaries.
-Upgrade with `brew upgrade anacraft`.
-
-**Script (macOS / Linux)**
+**macOS / Linux**
 
 ```sh
 curl -fsSL https://anacraft.dev/install.sh | bash
@@ -46,6 +37,15 @@ never with `sudo`. Set `INSTALL_DIR` to choose somewhere else:
 ```sh
 curl -fsSL https://anacraft.dev/install.sh | INSTALL_DIR=~/bin bash
 ```
+
+**Homebrew**
+
+```sh
+brew install mehfuzh/tap/anacraft
+```
+
+Installs `craft` (and `anacraft` beside it) from the release binaries.
+Upgrade with `brew upgrade anacraft`.
 
 **From source**
 
