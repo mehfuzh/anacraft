@@ -420,7 +420,8 @@ a.bin { display: inline-block; }
   body:has(.tag) .body { padding: 16px 16px; }
   .tag .mid { margin-top: 10px; }
   .tag .tabs { margin-top: 14px; }
-  .tag pre { padding: 14px; max-height: 240px; }
+  .tag pre { padding: 14px; max-height: 180px; }
+  .tag .primary { margin-top: 12px; }
   .tag .fine { margin-top: 10px; line-height: 1.7; }
   .tag .next { margin-top: 14px; padding-top: 12px; }
   .tag .next p { margin-top: 6px; }

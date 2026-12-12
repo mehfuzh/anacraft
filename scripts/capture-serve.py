@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import pathlib
+import re
 import socket
 import struct
 import subprocess
@@ -203,9 +204,23 @@ def main():
             shot = dt.call("Page.captureScreenshot",
                            {"format": "png", "captureBeyondViewport": True})
             out = ROOT / "docs/serve.png"
-            out.write_bytes(base64.b64decode(shot["data"]))
-            print(f"wrote {out.relative_to(ROOT)} "
-                  f"({WIDTH}x{HEIGHT} @{SCALE}x, whole page)")
+            png = base64.b64decode(shot["data"])
+            out.write_bytes(png)
+            px_w, px_h = struct.unpack(">II", png[16:24])
+            print(f"wrote {out.relative_to(ROOT)} ({px_w}x{px_h}px, whole page)")
+
+            # The pages declare the PNG's pixel size so the browser reserves
+            # the right box before it loads. Write the real size here rather
+            # than by hand: a stale height is how the picture came to claim
+            # three screens for a page that fits one.
+            for name in ("serve.html", "agents.html"):
+                page = ROOT / "docs" / name
+                fixed, n = re.subn(r'(src="serve\.png" width=")\d+(" height=")\d+',
+                                   rf"\g<1>{px_w}\g<2>{px_h}", page.read_text())
+                if n != 1:
+                    sys.exit(f"{name}: expected one serve.png <img>, found {n}")
+                page.write_text(fixed)
+                print(f"{name}: serve.png declared {px_w}x{px_h}")
     finally:
         for proc in (chrome, craft):
             if proc is not None:
