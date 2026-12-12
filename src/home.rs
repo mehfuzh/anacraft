@@ -118,6 +118,12 @@ async fn watch_loop(
         Default::default();
     let mut notice: Option<String> = None;
     let mut rerun = false;
+    // The account's balance, read once and then taken from each new audit.
+    let mut credits = if subscribed {
+        crate::cmo::balance(ga).await.ok()
+    } else {
+        None
+    };
     let mut last: Option<View> = None;
 
     loop {
@@ -176,6 +182,7 @@ async fn watch_loop(
                 {
                     Some(Ok(saved)) => {
                         crate::cmo::keep(&id, &saved);
+                        credits = Some(saved.answer.credits.clone());
                         if let Some(err) = post_audit(&saved).await {
                             notice = Some(err);
                         }
@@ -231,6 +238,7 @@ async fn watch_loop(
                 due: checked + WATCH_EVERY,
                 slack: crate::slack::Install::load().map(|i| i.destination()),
                 sample,
+                credits: credits.clone(),
             }),
         };
 
@@ -259,6 +267,9 @@ async fn watch_loop(
             Leave::Subscribe => {
                 subscribe(terminal).await?;
                 subscribed = crate::license::sync(&Config::load()?).await.is_some();
+                if subscribed {
+                    credits = crate::cmo::balance(ga).await.ok();
+                }
                 if subscribed && Config::load()?.cmo_consent != Some(true) {
                     let yes = crate::cmo::ask_consent(terminal)?;
                     let mut cfg = Config::load()?;
@@ -307,6 +318,25 @@ async fn watch_loop(
                 }
             }
             Leave::Remove(_) => {}
+            // The dashboard takes the terminal over itself; q there comes back.
+            Leave::Dashboard => {
+                let cfg = Config::load()?;
+                let saved = cfg.find(&id);
+                let settings = crate::ui::Settings {
+                    days: saved.and_then(|p| p.days).unwrap_or(7),
+                    refresh: saved.and_then(|p| p.refresh).unwrap_or(30),
+                    live_refresh: saved
+                        .and_then(|p| p.live_refresh)
+                        .unwrap_or(crate::ui::LIVE_EVERY),
+                };
+                ratatui::restore();
+                let shown = crate::ui::run(&cfg, &id, settings).await;
+                *terminal = ratatui::init();
+                terminal.clear()?;
+                if let Err(e) = shown {
+                    notice = Some(format!("dashboard: {e}"));
+                }
+            }
             Leave::AddSite => {
                 if choose_property(terminal, ga).await? {
                     let cfg = Config::load()?;
@@ -330,6 +360,7 @@ enum Leave {
     Subscribe,
     AddSite,
     Remove(usize),
+    Dashboard,
 }
 
 /// The CMO screen, with the two keys only the home has: `u` to subscribe
@@ -343,6 +374,7 @@ fn show(terminal: &mut DefaultTerminal, view: &mut View, can_subscribe: bool) ->
             Exit::Pick(i) => Leave::Pick(i),
             Exit::Home('u') if can_subscribe => Leave::Subscribe,
             Exit::Home('n') => Leave::AddSite,
+            Exit::Home('d') => Leave::Dashboard,
             Exit::Home(_) => continue,
             Exit::Remove(i) => Leave::Remove(i),
         });
@@ -369,6 +401,7 @@ async fn demo(terminal: &mut DefaultTerminal) -> Result<()> {
             due: Instant::now() + Duration::from_secs(24 * 3600),
             slack: None,
             sample: Some("synthetic data · quit and run craft to sign in".into()),
+            credits: None,
         }),
     };
     crate::cmo::show(terminal, &mut view)?;

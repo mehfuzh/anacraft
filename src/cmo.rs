@@ -913,6 +913,8 @@ pub struct Home {
     pub slack: Option<String>,
     /// A sample audit on screen in place of one of the person's own, and why.
     pub sample: Option<String>,
+    /// The account's CMO audit credits, as of the last time they were read.
+    pub credits: Option<Credits>,
 }
 
 /// What the person asked for when they left the screen.
@@ -921,7 +923,8 @@ pub enum Exit {
     Rerun,
     /// The CMO home's timer ran out: check what moved, then show again.
     Tick,
-    /// A key only the CMO home answers: `u` subscribe, `n` a new site.
+    /// A key only the CMO home answers: `u` subscribe, `n` a new site, `d`
+    /// the dashboard.
     Home(char),
     /// `d` on a site in the CMO home's site list: take it off the list.
     Remove(usize),
@@ -1018,6 +1021,8 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
     let fixes = view.answer.report.fixes.len();
     // The site list, when it is open: which row is picked.
     let mut picker: Option<ListState> = None;
+    // The pillars box, when it is open.
+    let mut pillars = false;
 
     let exit = loop {
         if toast
@@ -1028,12 +1033,16 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
         }
         terminal.draw(|frame| {
             draw(frame, view, &mut list, toast.as_ref().map(|t| t.0.as_str()));
+            if pillars {
+                draw_pillars(frame, view);
+            }
             if let Some(state) = picker.as_mut() {
                 draw_sites(frame, view, state);
             }
         })?;
 
         if picker.is_none()
+            && !pillars
             && view
                 .home
                 .as_ref()
@@ -1048,6 +1057,10 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
             continue;
         };
         if key.kind != KeyEventKind::Press {
+            continue;
+        }
+        if pillars {
+            pillars = false;
             continue;
         }
         if let Some(state) = picker.as_mut() {
@@ -1075,6 +1088,7 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
         }
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => break Exit::Quit,
+            KeyCode::Char('p') => pillars = true,
             KeyCode::Down | KeyCode::Char('j') if fixes > 0 => {
                 let next = list.selected().map(|i| (i + 1) % fixes).unwrap_or(0);
                 list.select(Some(next));
@@ -1126,7 +1140,9 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                     let _ = cfg.save();
                 }
             }
-            KeyCode::Char(c @ ('u' | 'n')) if view.home.is_some() && !view.property.is_empty() => {
+            KeyCode::Char(c @ ('u' | 'n' | 'd'))
+                if view.home.is_some() && !view.property.is_empty() =>
+            {
                 break Exit::Home(c)
             }
             KeyCode::Char('r')
@@ -1598,7 +1614,13 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     }
 
     let report = &view.answer.report;
-    let credits = &view.answer.credits;
+    // The account's balance when the CMO home has it: credits are spent by
+    // the person, not the site, so every site shows the same number.
+    let credits = view
+        .home
+        .as_ref()
+        .and_then(|h| h.credits.as_ref())
+        .unwrap_or(&view.answer.credits);
     let host = view
         .site
         .trim_start_matches("https://")
@@ -1655,11 +1677,24 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     } else {
         header.push(Span::styled(
             format!(
-                "· {:.0} of {:.0} credits left",
+                "· {:.0} of {:.0} credits left this month",
                 credits.remaining.floor(),
                 credits.allowance
             ),
             Style::default().fg(ore::xp()).add_modifier(Modifier::BOLD),
+        ));
+    }
+    // The numbers are one key away: the dashboard's graph, map and lists.
+    if view.home.is_some() && !view.property.is_empty() {
+        header.push(Span::styled(
+            "  [d]",
+            Style::default()
+                .fg(ore::gold())
+                .add_modifier(Modifier::BOLD),
+        ));
+        header.push(Span::styled(
+            "dashboard: map · pages · countries",
+            Style::default().fg(theme::accent()),
         ));
     }
     frame.render_widget(
@@ -1677,12 +1712,8 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     let inner = panel.inner(top);
     frame.render_widget(panel, top);
 
-    let [ring_area, words_area, pillars_area] = Layout::horizontal([
-        Constraint::Length(31),
-        Constraint::Length(34),
-        Constraint::Min(30),
-    ])
-    .areas(inner);
+    let [ring_area, words_area] =
+        Layout::horizontal([Constraint::Length(31), Constraint::Min(30)]).areas(inner);
 
     draw_wall(frame, ring_area, report.score as f64, report.max as f64);
 
@@ -1708,58 +1739,24 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
             report.summary.clone(),
             Style::default().fg(ore::stone()),
         )),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled(
+                "[p]",
+                Style::default()
+                    .fg(ore::gold())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                format!(" the {} pillars behind the score", report.pillars.len()),
+                Style::default().fg(theme::accent()),
+            ),
+        ]),
     ]);
     frame.render_widget(
         Paragraph::new(words).wrap(Wrap { trim: true }),
         pad(words_area, 1, 0),
     );
-
-    let mut lines = vec![Line::from(vec![Span::styled(
-        format!(
-            "{:<14} {:<22} {:>9}  {}",
-            "Pillar", "Points earned", "Score", "Open fixes"
-        ),
-        Style::default().fg(ore::stone()),
-    )])];
-    let bar_cells = 22usize;
-    for p in &report.pillars {
-        let frac = if p.max > 0.0 { p.earned / p.max } else { 0.0 };
-        let filled = ((frac * bar_cells as f64).round() as usize).min(bar_cells);
-        let open = report.fixes.iter().filter(|f| f.pillar == p.key).count();
-        lines.push(Line::from(""));
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("{:<14} ", pillar_label(&p.key)),
-                Style::default()
-                    .fg(theme::fg())
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                glyph::FULL.to_string().repeat(filled),
-                Style::default().fg(score_color(p.earned, p.max)),
-            ),
-            Span::styled(
-                glyph::EMPTY.to_string().repeat(bar_cells - filled),
-                Style::default().fg(ore::netherite()),
-            ),
-            Span::styled(
-                format!(" {:>9}", format!("{} / {}", trim(p.earned), trim(p.max))),
-                Style::default().fg(theme::fg()),
-            ),
-            Span::styled(
-                format!(
-                    "  {}",
-                    match open {
-                        0 => "—".to_string(),
-                        1 => "1 fix".to_string(),
-                        n => format!("{n} fixes"),
-                    }
-                ),
-                Style::default().fg(ore::stone()),
-            ),
-        ]));
-    }
-    frame.render_widget(Paragraph::new(lines), pad(pillars_area, 1, 0));
 
     // --- the fixes ---------------------------------------------------------
     let [left, right] =
@@ -1918,6 +1915,97 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
                 .style(Style::default().bg(theme::bg_lift())),
         ),
         foot,
+    );
+}
+
+/// The five pillars, for the `p` box: each one's bar, points, open fixes,
+/// and Claude's line on it.
+fn pillar_lines(report: &Report) -> Vec<Line<'static>> {
+    let mut lines: Vec<Line<'static>> = vec![Line::from(vec![Span::styled(
+        format!(
+            "{:<14} {:<22} {:>9}  {}",
+            "Pillar", "Points earned", "Score", "Open fixes"
+        ),
+        Style::default().fg(ore::stone()),
+    )])];
+    let bar_cells = 22usize;
+    for p in &report.pillars {
+        let frac = if p.max > 0.0 { p.earned / p.max } else { 0.0 };
+        let filled = ((frac * bar_cells as f64).round() as usize).min(bar_cells);
+        let open = report.fixes.iter().filter(|f| f.pillar == p.key).count();
+        lines.push(Line::from(""));
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{:<14} ", pillar_label(&p.key)),
+                Style::default()
+                    .fg(theme::fg())
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                glyph::FULL.to_string().repeat(filled),
+                Style::default().fg(score_color(p.earned, p.max)),
+            ),
+            Span::styled(
+                glyph::EMPTY.to_string().repeat(bar_cells - filled),
+                Style::default().fg(ore::netherite()),
+            ),
+            Span::styled(
+                format!(" {:>9}", format!("{} / {}", trim(p.earned), trim(p.max))),
+                Style::default().fg(theme::fg()),
+            ),
+            Span::styled(
+                format!(
+                    "  {}",
+                    match open {
+                        0 => "—".to_string(),
+                        1 => "1 fix".to_string(),
+                        n => format!("{n} fixes"),
+                    }
+                ),
+                Style::default().fg(ore::stone()),
+            ),
+        ]));
+        lines.push(Line::from(Span::styled(
+            format!("{:<15}{}", "", p.summary),
+            Style::default().fg(ore::stone()),
+        )));
+    }
+    lines
+}
+
+/// The `p` box over the audit.
+fn draw_pillars(frame: &mut Frame, view: &View) {
+    let lines = pillar_lines(&view.answer.report);
+    let area = frame.area();
+    let width = 110.min(area.width);
+    let height = (lines.len() as u16 + 6).min(area.height);
+    let rect = Rect {
+        x: area.x + (area.width - width) / 2,
+        y: area.y + (area.height - height) / 2,
+        width,
+        height,
+    };
+    frame.render_widget(ratatui::widgets::Clear, rect);
+    let mut lines = lines;
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        "any key closes",
+        Style::default().fg(ore::stone()),
+    )));
+    frame.render_widget(
+        Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+            crate::ui::framed(
+                &format!(
+                    "PILLARS · {} of {}",
+                    view.answer.report.score, view.answer.report.max
+                ),
+                "",
+                ore::diamond(),
+            )
+            .style(Style::default().bg(theme::bg_lift()))
+            .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+        ),
+        rect,
     );
 }
 
@@ -2152,6 +2240,7 @@ pub fn capture(home: bool) -> Result<String> {
             due: std::time::Instant::now() + Duration::from_secs(30 * 60),
             slack: Some("#marketing".into()),
             sample: None,
+            credits: None,
         }),
     };
     let rows = if home { 48 } else { 40 };
