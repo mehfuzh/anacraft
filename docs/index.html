@@ -382,7 +382,11 @@
      straight on from the install command. */
   .hero:has(+ .hero-dash) { padding: 56px 0 36px; }
   .hero:has(+ .hero-dash) h1 { font-size: clamp(34px, 6vw, 68px); max-width: none; }
-  .hero:has(+ .hero-dash) .lede { margin-top: 18px; max-width: 64ch; }
+  /* The one sentence under the headline: big enough to read as its second
+     voice, brighter than the dim "in your terminal." above it. */
+  .hero:has(+ .hero-dash) .lede { margin-top: 22px; max-width: 34ch;
+    font-size: clamp(18px, 1.9vw, 22px); line-height: 1.45; color: var(--fg);
+    text-wrap: balance; }
   .hero:has(+ .hero-dash) .cta { margin-top: 26px; }
   /* The hero's right half on a wide screen: what the CMO posts to Slack
      when something moves, with the demo's own numbers. */
