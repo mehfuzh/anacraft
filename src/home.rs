@@ -381,6 +381,14 @@ fn show(terminal: &mut DefaultTerminal, view: &mut View, can_subscribe: bool) ->
     }
 }
 
+/// `craft demo`: the CMO view on sample data, and nothing else.
+pub async fn run_demo() -> Result<()> {
+    let mut terminal = ratatui::init();
+    let result = demo(&mut terminal).await;
+    ratatui::restore();
+    result
+}
+
 /// The sample, for somebody who has not signed in yet.
 async fn demo(terminal: &mut DefaultTerminal) -> Result<()> {
     let mut view = View {
@@ -400,7 +408,7 @@ async fn demo(terminal: &mut DefaultTerminal) -> Result<()> {
             moved: Some(crate::watch::demo_moved()),
             due: Instant::now() + Duration::from_secs(24 * 3600),
             slack: None,
-            sample: Some("synthetic data · quit and run craft to sign in".into()),
+            sample: Some("sample data · run craft to sign in with your own".into()),
             credits: None,
         }),
     };

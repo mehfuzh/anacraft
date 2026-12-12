@@ -139,7 +139,7 @@ craft pages                # most-visited pages
 craft portals              # where traffic arrives from
 craft realms               # traffic by country
 craft live                 # who is on the site right now
-craft demo                 # render an overview from synthetic data
+craft demo                 # the CMO view on sample data, no account
 ```
 
 Two flags are global: `--property <id>` queries a property other than the saved

@@ -151,7 +151,8 @@ enum Command {
     },
     /// Who is on the site right now.
     Live,
-    /// Render a dashboard from synthetic data — no Google account needed.
+    /// The CMO view on sample data: the score, what moved and the fixes, with
+    /// no Google account. Piped, it prints a summary of the sample numbers.
     Demo,
     /// List the palettes, or save one as the default.
     Theme {
@@ -385,7 +386,13 @@ async fn run() -> Result<()> {
         return home::run(cli.property.as_deref()).await;
     };
     match command {
-        Command::Demo => cmd_demo(),
+        Command::Demo => {
+            if cmo::interactive() {
+                home::run_demo().await
+            } else {
+                cmd_demo()
+            }
+        }
         Command::Capture { audit, home } => {
             print!(
                 "{}",
