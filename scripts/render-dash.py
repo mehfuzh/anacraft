@@ -41,6 +41,9 @@ rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 INK = rgb("#09100d")
 
 page = open(f"{ROOT}/docs/index.html").read()
+# The dashboard's own capture, between its markers: the hero above it carries
+# the CMO screen in the same palette.
+page = page[page.index("<!-- capture:start -->"):page.index("<!-- capture:end -->")]
 pre = re.search(r'<pre class="dash" data-theme="osaka-jade">(.*?)</pre>', page, re.S).group(1)
 
 
