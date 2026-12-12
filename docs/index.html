@@ -315,8 +315,11 @@
     transition: border-color .15s, background .15s;
   }
   /* Homebrew or the script: one install line, two tabs over it. */
-  .inst { display: inline-flex; flex-direction: column; max-width: 100%; }
-  .inst-tabs { display: flex; }
+  /* Both lines share one grid cell, so the box is always the size of the
+     longer one and does not jump when the tab changes. */
+  .inst { display: inline-grid; max-width: 100%; }
+  .inst-tabs { display: flex; grid-row: 1; }
+  .inst .install { grid-row: 2; grid-column: 1; }
   .inst-tabs button {
     background: none; border: 1px solid transparent; border-bottom: 0;
     padding: 6px 14px; cursor: pointer; color: var(--dim);
@@ -326,9 +329,8 @@
   .inst-tabs button[aria-selected="true"] {
     color: var(--jade); background: var(--ink); border-color: var(--line-2);
   }
-  .inst .install[hidden] { display: none; }
-  .close .inst { align-items: center; }
-  .close .inst-tabs { align-self: flex-start; }
+  .inst .install[hidden] { display: inline-flex; visibility: hidden; }
+  .close .inst-tabs { justify-self: start; }
   .install:hover { border-color: var(--jade); background: #0b1512; }
   .install .p { color: var(--jade-deep); }
   .install .c { color: var(--white); overflow-wrap: anywhere; }
@@ -376,10 +378,8 @@
   .hero:has(+ .hero-dash) h1 { font-size: clamp(34px, 6vw, 68px); max-width: none; }
   .hero:has(+ .hero-dash) .lede { margin-top: 18px; max-width: 64ch; }
   .hero:has(+ .hero-dash) .cta { margin-top: 26px; }
-  .hero:has(+ .hero-dash) .cta .flow { width: auto; margin-top: 0; }
-  /* The chips line up with the install line, not with the tabs over it. */
-  .hero:has(+ .hero-dash) .cta { align-items: flex-end; }
-  .hero:has(+ .hero-dash) .cta .flow { margin-bottom: 5px; }
+  /* The chips sit on their own line, under the install box. */
+  .hero:has(+ .hero-dash) .cta .flow { width: 100%; margin-top: 4px; }
   .dashview.hero-dash { padding-top: 0; border-top: 0; }
   .feat {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px;
