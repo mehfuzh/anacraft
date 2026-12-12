@@ -923,6 +923,8 @@ pub enum Exit {
     Tick,
     /// A key only the CMO home answers: `u` subscribe, `n` a new site.
     Home(char),
+    /// `d` on a site in the CMO home's site list: take it off the list.
+    Remove(usize),
     /// A site chosen from the list, by its place in `View::sites`.
     Pick(usize),
 }
@@ -1062,6 +1064,11 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
                     Some(i) if i != view.position => break Exit::Pick(i),
                     _ => picker = None,
                 },
+                KeyCode::Char('d') if view.home.is_some() => {
+                    if let Some(i) = state.selected() {
+                        break Exit::Remove(i);
+                    }
+                }
                 _ => {}
             }
             continue;
@@ -1129,7 +1136,7 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
             {
                 break Exit::Rerun
             }
-            KeyCode::Char('s') | KeyCode::Tab if view.sites.len() > 1 => {
+            KeyCode::Char('s') | KeyCode::Tab if view.sites.len() > 1 || view.home.is_some() => {
                 picker = Some(ListState::default().with_selected(Some(view.position)));
             }
             // The dashboard's palette key, saved the same way: on the
@@ -1154,7 +1161,12 @@ pub fn show(terminal: &mut ratatui::DefaultTerminal, view: &mut View) -> Result<
 /// The site list over the audit: every saved property, its last score and
 /// when, or that it has not been audited and what one costs.
 fn draw_sites(frame: &mut Frame, view: &View, state: &mut ListState) {
-    draw_site_list(frame, &view.sites, view.position, "SITES", state);
+    let title = if view.home.is_some() {
+        "SITES · d removes one from craft"
+    } else {
+        "SITES"
+    };
+    draw_site_list(frame, &view.sites, view.position, title, state);
 }
 
 fn draw_site_list(
@@ -1864,7 +1876,7 @@ fn draw(frame: &mut Frame, view: &View, list: &mut ListState, toast: Option<&str
     spans.extend(slot("↑↓", "fix"));
     spans.extend(slot("c", "copy"));
     spans.extend(slot("a", "copy all"));
-    if view.sites.len() > 1 {
+    if view.sites.len() > 1 || (view.home.is_some() && !view.property.is_empty()) {
         spans.extend(slot("s", &format!("sites · {}", view.sites.len())));
     }
     match view.home.as_ref().and_then(|h| h.sample.as_ref()) {

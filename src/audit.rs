@@ -2060,7 +2060,7 @@ async fn cmo_sites(
             crate::cmo::Exit::Quit => return Ok(None),
             crate::cmo::Exit::Rerun => refresh = true,
             // Only the CMO home sets a timer, and it has its own loop.
-            crate::cmo::Exit::Tick | crate::cmo::Exit::Home(_) => {}
+            crate::cmo::Exit::Tick | crate::cmo::Exit::Home(_) | crate::cmo::Exit::Remove(_) => {}
             crate::cmo::Exit::Pick(i) => index = i.min(rotation.len() - 1),
         }
     }

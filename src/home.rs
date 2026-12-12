@@ -266,6 +266,47 @@ async fn watch_loop(
                     cfg.save()?;
                 }
             }
+            Leave::Remove(i) if i < rotation.len() => {
+                let gone = rotation[i].clone();
+                let name = Config::load()?
+                    .find(&gone)
+                    .map(|p| p.display())
+                    .unwrap_or_else(|| format!("property {gone}"));
+                let yes = confirm(
+                    terminal,
+                    "REMOVE A SITE",
+                    &format!(
+                        "Remove {name} from craft? It stays in Google Analytics, with its data, \
+                         and n adds it back."
+                    ),
+                )?;
+                if yes {
+                    let mut cfg = Config::load()?;
+                    cfg.remove(&gone);
+                    cfg.save()?;
+                    moved.remove(&gone);
+                    rotation.remove(i);
+                    last = None;
+                    if rotation.is_empty() {
+                        // Nothing left to show: back to choosing a site.
+                        if !choose_property(terminal, ga).await? {
+                            return Ok(());
+                        }
+                        let cfg = Config::load()?;
+                        match cfg.active_property() {
+                            Some(p) => rotation.push(p.id.clone()),
+                            None => return Ok(()),
+                        }
+                        index = 0;
+                    } else {
+                        if index > i || index >= rotation.len() {
+                            index = index.saturating_sub(1);
+                        }
+                        notice = Some(format!("{name} removed from craft"));
+                    }
+                }
+            }
+            Leave::Remove(_) => {}
             Leave::AddSite => {
                 if choose_property(terminal, ga).await? {
                     let cfg = Config::load()?;
@@ -288,6 +329,7 @@ enum Leave {
     Pick(usize),
     Subscribe,
     AddSite,
+    Remove(usize),
 }
 
 /// The CMO screen, with the two keys only the home has: `u` to subscribe
@@ -302,6 +344,7 @@ fn show(terminal: &mut DefaultTerminal, view: &mut View, can_subscribe: bool) ->
             Exit::Home('u') if can_subscribe => Leave::Subscribe,
             Exit::Home('n') => Leave::AddSite,
             Exit::Home(_) => continue,
+            Exit::Remove(i) => Leave::Remove(i),
         });
     }
 }
@@ -807,6 +850,37 @@ fn pick(terminal: &mut DefaultTerminal, title: &str, items: &[String]) -> Result
             }
             KeyCode::Enter => return Ok(state.selected()),
             _ => {}
+        }
+    }
+}
+
+/// A yes or no. Only `y` is yes.
+fn confirm(terminal: &mut DefaultTerminal, title: &str, text: &str) -> Result<bool> {
+    terminal.draw(|frame| {
+        ground(frame);
+        let lines = vec![
+            Line::from(Span::styled(
+                text.to_string(),
+                Style::default().fg(theme::fg()),
+            )),
+            Line::from(""),
+            hotkeys(&[("y", "remove"), ("n", "keep it")]),
+        ];
+        let rect = centered(frame.area(), 70, 8);
+        frame.render_widget(Clear, rect);
+        frame.render_widget(
+            Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+                crate::ui::framed(title, "", ore::gold())
+                    .padding(ratatui::widgets::Padding::new(2, 2, 1, 0)),
+            ),
+            rect,
+        );
+    })?;
+    loop {
+        if let Event::Key(key) = event::read()? {
+            if key.kind == KeyEventKind::Press {
+                return Ok(matches!(key.code, KeyCode::Char('y') | KeyCode::Char('Y')));
+            }
         }
     }
 }
