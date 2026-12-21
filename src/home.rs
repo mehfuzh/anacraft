@@ -15,7 +15,7 @@
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -50,7 +50,7 @@ pub async fn run(property: Option<&str>) -> Result<()> {
 async fn home(terminal: &mut DefaultTerminal, flag: Option<&str>) -> Result<()> {
     // --- 1. signed in ----------------------------------------------------------
     while Tokens::load()?.is_none() {
-        match setup(
+        let key = setup(
             terminal,
             0,
             "Sign in with Google to read your Analytics.",
@@ -59,8 +59,9 @@ async fn home(terminal: &mut DefaultTerminal, flag: Option<&str>) -> Result<()> 
                 ("d", "try it on sample data"),
                 ("q", "quit"),
             ],
-        )? {
-            KeyCode::Enter => {
+        )?;
+        match sign_in_key(key) {
+            Some(SignInKey::Login) => {
                 let signed = working(
                     terminal,
                     "1 · SIGN IN",
@@ -72,8 +73,9 @@ async fn home(terminal: &mut DefaultTerminal, flag: Option<&str>) -> Result<()> 
                     message(terminal, "1 · SIGN IN", &format!("{e:#}"))?;
                 }
             }
-            KeyCode::Char('d') => return demo(terminal).await,
-            _ => return Ok(()),
+            Some(SignInKey::Demo) => return demo(terminal).await,
+            Some(SignInKey::Quit) => return Ok(()),
+            None => {}
         }
     }
 
@@ -512,6 +514,26 @@ const STEPS: [&str; 3] = [
     "Claude audits it: what is missing, and what to do next",
 ];
 
+#[derive(Debug, PartialEq, Eq)]
+enum SignInKey {
+    Login,
+    Demo,
+    Quit,
+}
+
+/// Only the sign-in screen's keys act; arrows and other stray presses stay put.
+fn sign_in_key(key: KeyEvent) -> Option<SignInKey> {
+    match key.code {
+        KeyCode::Enter => Some(SignInKey::Login),
+        KeyCode::Char('d') => Some(SignInKey::Demo),
+        KeyCode::Char('q') | KeyCode::Esc => Some(SignInKey::Quit),
+        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            Some(SignInKey::Quit)
+        }
+        _ => None,
+    }
+}
+
 /// The setup checklist, with `done` steps ticked and the next one lit, a line
 /// about it, and its keys. Returns the key pressed.
 fn setup(
@@ -519,7 +541,7 @@ fn setup(
     done: usize,
     about: &str,
     keys: &[(&str, &str)],
-) -> Result<KeyCode> {
+) -> Result<KeyEvent> {
     loop {
         terminal.draw(|frame| {
             let area = frame.area();
@@ -574,7 +596,7 @@ fn setup(
         })?;
         if let Event::Key(key) = event::read()? {
             if key.kind == KeyEventKind::Press {
-                return Ok(key.code);
+                return Ok(key);
             }
         }
     }
@@ -593,7 +615,7 @@ async fn choose_property(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool
                     &format!("Could not list your Analytics properties: {e}"),
                     &[("enter", "try again"), ("q", "quit")],
                 )?;
-                if key == KeyCode::Enter {
+                if key.code == KeyCode::Enter {
                     continue;
                 }
                 return Ok(false);
@@ -702,7 +724,7 @@ async fn new_site(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<bool> {
             ),
             &[("u", "subscribe"), ("esc", "back")],
         )?;
-        if key != KeyCode::Char('u') {
+        if key.code != KeyCode::Char('u') {
             return Ok(false);
         }
         subscribe(terminal).await?;
@@ -1157,4 +1179,51 @@ fn hotkeys(keys: &[(&str, &str)]) -> Line<'static> {
         ));
     }
     Line::from(spans)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn press(code: KeyCode) -> KeyEvent {
+        KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn sign_in_ignores_arrows_and_other_stray_keys() {
+        for code in [
+            KeyCode::Up,
+            KeyCode::Down,
+            KeyCode::Left,
+            KeyCode::Right,
+            KeyCode::Tab,
+            KeyCode::Char(' '),
+            KeyCode::Char('x'),
+        ] {
+            assert_eq!(
+                sign_in_key(press(code)),
+                None,
+                "unexpected action for {code:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sign_in_maps_its_own_keys_and_quit() {
+        assert_eq!(sign_in_key(press(KeyCode::Enter)), Some(SignInKey::Login));
+        assert_eq!(
+            sign_in_key(press(KeyCode::Char('d'))),
+            Some(SignInKey::Demo)
+        );
+        assert_eq!(
+            sign_in_key(press(KeyCode::Char('q'))),
+            Some(SignInKey::Quit)
+        );
+        assert_eq!(sign_in_key(press(KeyCode::Esc)), Some(SignInKey::Quit));
+        assert_eq!(
+            sign_in_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            Some(SignInKey::Quit)
+        );
+        assert_eq!(sign_in_key(press(KeyCode::Char('c'))), None);
+    }
 }
