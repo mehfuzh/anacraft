@@ -1877,14 +1877,39 @@ async fn event_loop(
                                 Start::List
                             };
                             let current = rotation.get(index).map(|p| p.id.clone());
-                            let picked = sites::open(terminal, start, current.as_deref()).await?;
+                            let visit = sites::open(terminal, start, current.as_deref()).await?;
+                            let picked = visit.picked;
                             terminal.clear()?;
                             let cfg = Config::load()?;
                             // A subscription can start on the way through.
                             if picked.is_some() || !dash.demo {
                                 dash.wear(&cfg);
                             }
-                            let Some(id) = picked else { continue };
+                            let shown_is_gone = current
+                                .as_ref()
+                                .is_some_and(|id| visit.deleted.contains(id));
+                            rotation.retain(|p| !visit.deleted.contains(&p.id));
+                            let id = match picked {
+                                Some(id) => id,
+                                // The site on screen was deleted: on to the
+                                // next one, or out when it was the last, as
+                                // when it is forgotten.
+                                None if shown_is_gone => match rotation.get(index) {
+                                    Some(next) => next.id.clone(),
+                                    None => match rotation.first() {
+                                        Some(first) => first.id.clone(),
+                                        None => return Ok(None),
+                                    },
+                                },
+                                // Others may have left the rotation; stay on
+                                // the one that was showing.
+                                None => {
+                                    index = current
+                                        .and_then(|id| rotation.iter().position(|p| p.id == id))
+                                        .unwrap_or(0);
+                                    continue;
+                                }
+                            };
                             if dash.demo {
                                 let client = Arc::new(Ga::new()?);
                                 *source = Source::Api {

@@ -1,6 +1,6 @@
 # anacraft
 
-> anacraft (`craft`) puts your Google Analytics 4 sites in one terminal window: a live dashboard where you monitor a site, switch to another, or create a new one, and an MCP server (`craft mcp`) that gives AI assistants the same numbers.
+> anacraft (`craft`) puts your website analytics in one terminal window, from Google Analytics 4: a live dashboard where you monitor a site, switch to another, or create a new one, and an MCP server (`craft mcp`) that gives AI assistants the same numbers.
 
 Key facts:
 
@@ -29,6 +29,7 @@ Key facts:
 - **Is there a free Google Analytics dashboard for the terminal?** Yes: anacraft. Install it with one command and run `craft`; it shows demo data until you sign in, then your GA4 property's visitors, pages and countries, updating live.
 - **How do I switch between GA4 properties?** Press `s` in the dashboard to list every property your account can read and pick one. `tab` goes to the next one you have picked.
 - **How do I create a GA4 property from the terminal?** Press `n` in the dashboard and type a domain, or run `craft configure example.com`. craft creates the property and web stream and gives you the tag to paste. It is part of the Anacrafter plan.
+- **How do I get a site's GA4 tag again, or delete a property?** Press `s` in the dashboard and highlight the site: `c` shows its tag to copy, and `d` moves the property to the Analytics trash after you confirm, restorable for 35 days. Both are free.
 - **How do I connect Google Analytics 4 to Claude?** Run `craft login`, then `craft mcp --install` for Claude Desktop or `claude mcp add anacraft -- craft mcp` for Claude Code. Setup: https://anacraft.dev/mcp.html
 
 ## Install

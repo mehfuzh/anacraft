@@ -17,7 +17,7 @@ route is four screens with nothing to decide in them. What it will not do is
 create an Analytics *account* (that needs Google's terms accepted in a
 browser). It will delete a property, but only when asked twice: `craft delete
 <domain|id>` just forgets it locally, and `craft delete <domain|id> --all` moves
-it to the Analytics trash, where Google keeps it restorable for 35 days. What is
+it to the Analytics trash (as does `d` then `y` on a site in the `s` list), where Google keeps it restorable for 35 days. What is
 left of the console work — retention, filters, key events, granting access,
 enabling the APIs — is documented in
 [Configure GA4](https://anacraft.dev/setup-ga4.html).
@@ -95,7 +95,8 @@ console side is written down.
 Press `n` in the dashboard and type the domain, or run `craft configure
 example.com`. Either creates the GA4 property and web data stream and shows the
 gtag.js snippet to paste. A domain that is already measured creates nothing and
-gets its tag back.
+gets its tag back. To see the tag of any existing site, press `s`, highlight it
+and press `c`; that needs no plan.
 
 This is the one paid feature: the **Anacrafter** plan, $2.99/month. `n` offers
 the checkout when it is needed; `craft subscribe` starts it from a shell, and
@@ -124,7 +125,7 @@ back (arrows flip panes while zoomed) · `Esc` steps out of the zoom, then off
 the pane, before it quits · `0` resets the board — every panel on, in key order — after a `y` to confirm.
 
 `t` cycles the palette and saves it · `r` forces a refetch · `s` lists
-the sites to switch to or add · `n` creates one · `tab` goes to the next saved
+the sites to switch to or add (`c` there shows a site's tag, `d` deletes it) · `n` creates one · `tab` goes to the next saved
 site · `shift`+`D` forgets the one on screen · `c` copies its MCP command · `?`
 or `h` for help · `q` or `Esc` quits · `shift`+`S` previews the Anacrafter look,
 demo only.

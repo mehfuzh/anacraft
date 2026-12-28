@@ -3,11 +3,12 @@
 //!
 //! `s` on the dashboard opens the list of every GA4 property the signed-in
 //! account can read, with "Create a new site" on top; `n` goes straight to
-//! creating. Sign-in, the subscription and Google's permission happen in the
+//! creating. On a site in the list, `c` shows its tag again and `d` deletes
+//! the property, after a `y`. Sign-in, the subscription and Google's permission happen in the
 //! browser while a box here waits, and Esc gives up on any of them.
 //!
 //! [`open`] hands back the id of the property to show, already saved in the
-//! config, or `None` when nothing was picked.
+//! config, and the ids of any properties deleted on the way.
 
 use std::future::Future;
 use std::time::{Duration, Instant};
@@ -22,8 +23,8 @@ use ratatui::{DefaultTerminal, Frame};
 
 use crate::auth::{Auth, Tokens};
 use crate::config::Config;
-use crate::configure::{self, Consent, Setup, SetupAction};
-use crate::ga::{Ga, Property};
+use crate::configure::{self, Consent, SetupAction};
+use crate::ga::{Ga, Property, WebStream};
 use crate::license;
 use crate::theme::{self, glyph, ore};
 use crate::ui::{framed, to_clipboard};
@@ -37,26 +38,37 @@ pub enum Start {
     New,
 }
 
+/// What came of a visit to the site screens.
+#[derive(Default)]
+pub struct Visit {
+    /// The property to show, if one was picked or created.
+    pub picked: Option<String>,
+    /// Properties moved to Google's trash, already out of the config.
+    pub deleted: Vec<String>,
+}
+
 /// Run the site screens. `current` is the property on the dashboard, if any.
 pub async fn open(
     terminal: &mut DefaultTerminal,
     start: Start,
     current: Option<&str>,
-) -> Result<Option<String>> {
+) -> Result<Visit> {
+    let mut visit = Visit::default();
     if Tokens::load()?.is_none() && !sign_in(terminal).await? {
-        return Ok(None);
+        return Ok(visit);
     }
     let ga = match Ga::new() {
         Ok(ga) => ga,
         Err(e) => {
             message(terminal, "SITES", &format!("{e:#}"))?;
-            return Ok(None);
+            return Ok(visit);
         }
     };
-    match start {
-        Start::New => create(terminal, &ga).await,
-        Start::List => choose(terminal, &ga, current).await,
-    }
+    visit.picked = match start {
+        Start::New => create(terminal, &ga).await?,
+        Start::List => choose(terminal, &ga, current, &mut visit.deleted).await?,
+    };
+    Ok(visit)
 }
 
 // ---------------------------------------------------------------- sign in ---
@@ -118,8 +130,9 @@ async fn choose(
     terminal: &mut DefaultTerminal,
     ga: &Ga,
     current: Option<&str>,
+    deleted: &mut Vec<String>,
 ) -> Result<Option<String>> {
-    let Some(props) = working(
+    let Some(mut props) = working(
         terminal,
         "SITES",
         "Reading your Google Analytics properties",
@@ -130,23 +143,37 @@ async fn choose(
     else {
         return Ok(None);
     };
-    let rows = rows(&props, &Config::load()?, current);
+    let mut listed = rows(&props, &Config::load()?, current);
 
     // Row 0 is "Create a new site"; open on the site already showing.
-    let at = rows.iter().position(|r| r.current).map_or(0, |i| i + 1);
+    let at = listed.iter().position(|r| r.current).map_or(0, |i| i + 1);
     let mut state = ListState::default().with_selected(Some(at));
     loop {
-        match pick(terminal, &mut state, rows.len() + 1, |frame, state| {
-            draw_sites(frame, &rows, state)
+        let count = listed.len() + 1;
+        match pick_or(terminal, &mut state, count, &['c', 'd'], |frame, state| {
+            draw_sites(frame, &listed, state)
         })? {
             None => return Ok(None),
-            Some(0) => {
+            Some((KeyCode::Char(_), 0)) => {}
+            Some((KeyCode::Char('c'), i)) => tag_again(terminal, ga, &listed[i - 1]).await?,
+            Some((KeyCode::Char('d'), i)) => {
+                let row = &listed[i - 1];
+                if delete(terminal, ga, row).await? {
+                    // Dropped here rather than read back: Google's list can
+                    // still name a property for a while after it is trashed.
+                    props.retain(|p| p.id != row.id);
+                    deleted.push(row.id.clone());
+                    listed = rows(&props, &Config::load()?, current);
+                    state.select(Some(i.min(listed.len())));
+                }
+            }
+            Some((_, 0)) => {
                 if let Some(id) = create(terminal, ga).await? {
                     return Ok(Some(id));
                 }
             }
-            Some(i) => {
-                let row = &rows[i - 1];
+            Some((_, i)) => {
+                let row = &listed[i - 1];
                 let name = props.iter().find(|p| p.id == row.id).map(|p| &p.name);
                 let mut cfg = Config::load()?;
                 cfg.upsert(&row.id, name.cloned());
@@ -178,7 +205,154 @@ fn draw_sites(frame: &mut Frame, rows: &[Row], state: &mut ListState) {
             Span::styled(format!("   {} · {}", row.account, row.id), dim),
         ]))
     }));
-    draw_list(frame, "SITES", items, state);
+    let mut keys = vec![("↑↓", "move"), ("enter", "open")];
+    if state.selected().unwrap_or(0) > 0 {
+        keys.extend([("c", "copy its tag"), ("d", "delete")]);
+    }
+    keys.push(("esc", "back"));
+    draw_list(frame, "SITES", items, &keys, state);
+}
+
+/// Show the tag of a site that already exists. Reads only, so it is free.
+async fn tag_again(terminal: &mut DefaultTerminal, ga: &Ga, row: &Row) -> Result<()> {
+    let Some(streams) = working(
+        terminal,
+        "YOUR TAG",
+        &format!("Reading the tag of {}", row.name),
+        true,
+        ga.web_streams(&row.id),
+    )
+    .await?
+    else {
+        return Ok(());
+    };
+    let Some(stream) = which_stream(terminal, &streams)? else {
+        if streams.is_empty() {
+            message(
+                terminal,
+                "YOUR TAG",
+                &format!(
+                    "{} has no web data stream, so it has no tag to paste.",
+                    row.name
+                ),
+            )?;
+        }
+        return Ok(());
+    };
+    let said = format!(
+        "The tag of {}, for {}.",
+        row.name,
+        if stream.default_uri.is_empty() {
+            &stream.measurement_id
+        } else {
+            &stream.default_uri
+        }
+    );
+    show_tag(terminal, &said, &stream.measurement_id, "back to the sites")
+}
+
+/// The only stream, or the one picked when a property has several.
+fn which_stream<'a>(
+    terminal: &mut DefaultTerminal,
+    streams: &'a [WebStream],
+) -> Result<Option<&'a WebStream>> {
+    if streams.len() < 2 {
+        return Ok(streams.first());
+    }
+    let mut state = ListState::default().with_selected(Some(0));
+    let picked = pick(terminal, &mut state, streams.len(), |frame, state| {
+        let items = streams
+            .iter()
+            .map(|s| {
+                ListItem::new(Line::from(vec![
+                    Span::styled(s.default_uri.clone(), Style::default().fg(theme::fg())),
+                    Span::styled(
+                        format!("   {}", s.measurement_id),
+                        Style::default().fg(ore::stone()),
+                    ),
+                ]))
+            })
+            .collect();
+        draw_list(frame, "WHICH WEB STREAM?", items, PICK_KEYS, state);
+    })?;
+    Ok(picked.map(|i| &streams[i]))
+}
+
+/// Move a property to Google's trash and forget it here. `true` once done.
+async fn delete(terminal: &mut DefaultTerminal, ga: &Ga, row: &Row) -> Result<bool> {
+    // `y`, not Enter: the list opens a site on Enter, and a second press of
+    // it must not be what deletes one.
+    loop {
+        terminal.draw(|frame| draw_delete(frame, row))?;
+        let Some(key) = next_key()? else { continue };
+        match key.code {
+            KeyCode::Char('y') | KeyCode::Char('Y') => break,
+            _ => return Ok(false),
+        }
+    }
+    let title = "DELETE A PROPERTY";
+    let why = format!(
+        "deleting {} needs permission to change your Analytics account",
+        row.name
+    );
+    let granted = working(
+        terminal,
+        title,
+        "Checking the permission with Google. Approve it in the browser if one opens.",
+        true,
+        async {
+            let consent = ga.auth().ensure_scope(crate::auth::SCOPE_EDIT, &why);
+            consent.await?.show(&crate::auth::GRANTED);
+            Ok(())
+        },
+    )
+    .await?;
+    if granted.is_none() {
+        return Ok(false);
+    }
+    let gone = working(
+        terminal,
+        title,
+        &format!("Moving {} to the Analytics trash", row.name),
+        false,
+        ga.delete_property(&row.id),
+    )
+    .await?;
+    if gone.is_none() {
+        return Ok(false);
+    }
+    // Google first, and only then the config, as in `craft delete --all`.
+    let mut cfg = Config::load()?;
+    if cfg.remove(&row.id) {
+        cfg.save()?;
+    }
+    Ok(true)
+}
+
+fn draw_delete(frame: &mut Frame, row: &Row) {
+    let plain = Style::default().fg(theme::fg());
+    let lines = vec![
+        Line::from(vec![
+            Span::styled(row.name.clone(), bold(ore::diamond())),
+            Span::styled(
+                format!("   {} · {}", row.account, row.id),
+                Style::default().fg(ore::stone()),
+            ),
+        ]),
+        Line::from(""),
+        Line::from(Span::styled(
+            "This deletes the property in Google Analytics, for everyone who uses it.",
+            bold(ore::redstone()),
+        )),
+        Line::from(Span::styled(
+            "It stops collecting now. You can restore it from the Analytics trash for \
+             35 days; after that it and its data are gone.",
+            plain,
+        )),
+        Line::from(""),
+        hotkeys(&[("y", "delete it"), ("esc", "keep it")]),
+    ];
+    boxed(frame, "DELETE A PROPERTY?", ore::redstone(), 76, lines);
 }
 
 // ----------------------------------------------------------------- create ---
@@ -216,7 +390,7 @@ async fn create(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<Option<String
                     ]))
                 })
                 .collect();
-            draw_list(frame, "WHICH ANALYTICS ACCOUNT?", items, state);
+            draw_list(frame, "WHICH ANALYTICS ACCOUNT?", items, PICK_KEYS, state);
         })?;
         match picked {
             Some(i) => Some(accounts[i].id.clone()),
@@ -261,7 +435,19 @@ async fn create(terminal: &mut DefaultTerminal, ga: &Ga) -> Result<Option<String
         return Ok(None);
     };
     configure::save(&made.property.id, &host)?;
-    show_tag(terminal, &host, &made)?;
+    let said = match made.action {
+        SetupAction::Reused => format!(
+            "{host} is already measured by {} ({}). Nothing was created; here is its tag.",
+            made.property.name, made.property.id
+        ),
+        _ => format!(
+            "Created property {} and web stream {} for {host}. To see this tag again, \
+             press s, pick the site and press c.",
+            made.property.id, made.stream.measurement_id
+        ),
+    };
+    let id = &made.stream.measurement_id;
+    show_tag(terminal, &said, id, "open its dashboard")?;
     Ok(Some(made.property.id))
 }
 
@@ -393,22 +579,17 @@ fn draw_domain(frame: &mut Frame, text: &str, wrong: Option<&str>) {
     boxed(frame, "CREATE A NEW SITE", ore::emerald(), 70, lines);
 }
 
-/// The tag to paste, until Enter goes on to the new site's dashboard.
-fn show_tag(terminal: &mut DefaultTerminal, host: &str, made: &Setup) -> Result<()> {
-    let snippet = configure::tag_snippet(&made.stream.measurement_id);
-    let said = match made.action {
-        SetupAction::Reused => format!(
-            "{host} is already measured by {} ({}). Nothing was created; here is its tag.",
-            made.property.name, made.property.id
-        ),
-        _ => format!(
-            "Created property {} and web stream {} for {host}.",
-            made.property.id, made.stream.measurement_id
-        ),
-    };
+/// The tag to paste, until Enter goes on to whatever `next` names.
+fn show_tag(
+    terminal: &mut DefaultTerminal,
+    said: &str,
+    measurement_id: &str,
+    next: &str,
+) -> Result<()> {
+    let snippet = configure::tag_snippet(measurement_id);
     let mut copied = None;
     loop {
-        terminal.draw(|frame| draw_tag(frame, &said, &snippet, copied))?;
+        terminal.draw(|frame| draw_tag(frame, said, &snippet, next, copied))?;
         let Some(key) = next_key()? else { continue };
         match key.code {
             _ if backs_out(key) => return Ok(()),
@@ -419,7 +600,7 @@ fn show_tag(terminal: &mut DefaultTerminal, host: &str, made: &Setup) -> Result<
     }
 }
 
-fn draw_tag(frame: &mut Frame, said: &str, snippet: &str, copied: Option<bool>) {
+fn draw_tag(frame: &mut Frame, said: &str, snippet: &str, next: &str, copied: Option<bool>) {
     let mut lines = vec![
         Line::from(Span::styled(
             said.to_string(),
@@ -439,7 +620,7 @@ fn draw_tag(frame: &mut Frame, said: &str, snippet: &str, copied: Option<bool>) 
         ))
     }));
     lines.push(Line::from(""));
-    let mut keys = hotkeys(&[("c", "copy the tag"), ("enter", "open its dashboard")]);
+    let mut keys = hotkeys(&[("c", "copy the tag"), ("enter", next)]);
     match copied {
         Some(true) => keys.push_span(Span::styled("copied", Style::default().fg(ore::emerald()))),
         Some(false) => keys.push_span(Span::styled(
@@ -545,6 +726,18 @@ fn pick(
     count: usize,
     draw: impl Fn(&mut Frame, &mut ListState),
 ) -> Result<Option<usize>> {
+    Ok(pick_or(terminal, state, count, &[], draw)?.map(|(_, at)| at))
+}
+
+/// [`pick`], where the letters in `also` act on the highlighted row too. Comes
+/// back with the key that was pressed.
+fn pick_or(
+    terminal: &mut DefaultTerminal,
+    state: &mut ListState,
+    count: usize,
+    also: &[char],
+    draw: impl Fn(&mut Frame, &mut ListState),
+) -> Result<Option<(KeyCode, usize)>> {
     loop {
         terminal.draw(|frame| draw(frame, state))?;
         let Some(key) = next_key()? else { continue };
@@ -552,8 +745,13 @@ fn pick(
             return Ok(None);
         }
         let at = state.selected().unwrap_or(0);
-        if key.code == KeyCode::Enter {
-            return Ok(Some(at));
+        let acts = match key.code {
+            KeyCode::Enter => true,
+            KeyCode::Char(c) => also.contains(&c),
+            _ => false,
+        };
+        if acts {
+            return Ok(Some((key.code, at)));
         }
         state.select(Some(step(key.code, at, count)));
     }
@@ -641,16 +839,20 @@ fn boxed(frame: &mut Frame, title: &str, color: Color, width: u16, lines: Vec<Li
     );
 }
 
-fn draw_list(frame: &mut Frame, title: &str, items: Vec<ListItem>, state: &mut ListState) {
+const PICK_KEYS: &[(&str, &str)] = &[("↑↓", "move"), ("enter", "open"), ("esc", "back")];
+
+fn draw_list(
+    frame: &mut Frame,
+    title: &str,
+    items: Vec<ListItem>,
+    keys: &[(&str, &str)],
+    state: &mut ListState,
+) {
     ground(frame);
     let rect = centered(frame.area(), 84, items.len() as u16 + 2);
     frame.render_widget(Clear, rect);
     let list = List::new(items)
-        .block(framed(title, "", ore::gold()).title_bottom(hotkeys(&[
-            ("↑↓", "move"),
-            ("enter", "open"),
-            ("esc", "back"),
-        ])))
+        .block(framed(title, "", ore::gold()).title_bottom(hotkeys(keys)))
         .highlight_style(
             Style::default()
                 .bg(theme::bg_lift())
@@ -709,6 +911,31 @@ mod tests {
     }
 
     #[test]
+    fn a_site_offers_its_tag_and_deletion_and_the_create_row_does_not() {
+        let props = [property("1", "one.com")];
+        let rows = rows(&props, &Config::default(), None);
+        let at = |i| {
+            let mut state = ListState::default().with_selected(Some(i));
+            drawn(80, 24, |f| draw_sites(f, &rows, &mut state))
+        };
+        let site = at(1);
+        for wanted in ["[c]copy its tag", "[d]delete", "[esc]back"] {
+            assert!(site.contains(wanted), "no {wanted}:\n{site}");
+        }
+        let create = at(0);
+        assert!(!create.contains("[d]delete"), "got:\n{create}");
+    }
+
+    #[test]
+    fn deleting_names_the_property_and_the_way_back() {
+        let rows = rows(&[property("42", "one.com")], &Config::default(), None);
+        let text = drawn(80, 24, |f| draw_delete(f, &rows[0]));
+        for wanted in ["one.com", "42", "35 days", "[y]delete it", "[esc]keep it"] {
+            assert!(text.contains(wanted), "no {wanted}:\n{text}");
+        }
+    }
+
+    #[test]
     fn a_long_list_scrolls_to_the_highlight() {
         let props: Vec<_> = (0..50)
             .map(|i| property(&i.to_string(), &format!("site{i}.com")))
@@ -729,7 +956,9 @@ mod tests {
     #[test]
     fn the_whole_tag_and_its_keys_fit_a_small_terminal() {
         let tag = configure::tag_snippet("G-ABC123");
-        let text = drawn(80, 24, |f| draw_tag(f, "Created property 1.", &tag, None));
+        let text = drawn(80, 24, |f| {
+            draw_tag(f, "Created property 1.", &tag, "open its dashboard", None)
+        });
         for wanted in ["gtag('config', 'G-ABC123');", "</script>", "copy the tag"] {
             assert!(text.contains(wanted), "no {wanted}:\n{text}");
         }

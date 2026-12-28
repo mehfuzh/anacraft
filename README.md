@@ -1,6 +1,6 @@
 <h1 align="center">⛏ craft</h1>
 
-<p align="center"><b>Your Google Analytics sites, in one terminal window.</b></p>
+<p align="center"><b>Your website analytics, in one terminal window.</b></p>
 
 <p align="center">
   A live dashboard for Google Analytics 4. Monitor a site, switch to another,
@@ -63,7 +63,7 @@ craft
 
 | Key | Does |
 |-----|------|
-| `s` | Lists every GA4 property your account can read. Pick one to monitor it |
+| `s` | Lists every GA4 property your account can read. Pick one to monitor it, `c` for its tag, `d` to delete it |
 | `n` | Creates a new site in Google Analytics and shows the tag to paste |
 | `tab` | Next site, among the ones you have picked |
 
@@ -75,6 +75,8 @@ sign-in, in the browser, and the dashboard goes live on the site you pick.
 Press `n` and type a domain. craft creates the GA4 property and its web data
 stream, then shows the gtag.js snippet with the measurement id already in it;
 `c` copies it. Paste it into `<head>` and watch the first visits arrive.
+
+Forgot to copy it? Press `s`, pick the site and press `c`. That is free.
 
 A domain that already has a property creates nothing: craft finds that property
 and shows its tag again. If your login can see several Analytics accounts, it
@@ -147,7 +149,7 @@ reflows to fill the terminal.
 
 | Key | Action |
 |-----|--------|
-| `s` | Sites — switch to one, add one from your account, or create one |
+| `s` | Sites — switch to one, add one from your account, or create one. On a site, `c` shows its tag again and `d` deletes it in Google, after a `y` |
 | `n` | Create a new site |
 | `tab` | Next site, when more than one is configured |
 | `1`–`8` | Toggle a panel — `e` `l` `m` `p` `v` `g` `d` `o` do the same |
@@ -309,10 +311,10 @@ than it sounds like: it forgets the property here so the dashboard stops
 opening on it, then prints the console link and the two clicks that delete it.
 Nothing in Analytics changes.
 
-`craft delete <domain|id> --all` does those two clicks for you. It is the only
-command that deletes anything in Google, it only ever touches the property you
-named, and it has to be typed — a bare `craft delete` will never do it. What it
-reaches for is Google's own soft delete, so the property lands in your
+`craft delete <domain|id> --all` does those two clicks for you, and so does `d` on
+a site in the `s` list, after a `y`. Nothing else deletes anything in Google, and
+both only touch the property you named or picked. What they
+reach for is Google's own soft delete, so the property lands in your
 Analytics account's trash and stays restorable from the console for 35 days
 before it and its data are gone for good.
 
