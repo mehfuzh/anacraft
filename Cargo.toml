@@ -1,6 +1,6 @@
 [package]
 name = "anacraft"
-version = "0.51.6"
+version = "0.52.0"
 edition = "2021"
 rust-version = "1.74"
 description = "Create, switch and monitor Google Analytics 4 sites from one terminal window, and read them over MCP"
