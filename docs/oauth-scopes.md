@@ -11,7 +11,7 @@ is written to be pasted into the Cloud Console verification form.
 | `openid` | Non-sensitive | `craft login` | Keying a subscription to an account so it survives a new laptop |
 | `email` | Non-sensitive | `craft login` | Naming the account in support questions |
 | `.../auth/analytics.readonly` | Sensitive | `craft login` | The dashboard, `craft mcp`, and the `accounts.list` / `properties.list` / `dataStreams.list` reads `craft configure` does before it creates anything |
-| `.../auth/analytics.edit` | Sensitive | `craft login`, with the read scope | `properties.create`, `dataStreams.create` and `properties.delete` on the property the user names — nothing else. Credentials granted before the edit scope joined the login set are topped up the first time a write command runs after that (`ensure_scope`) |
+| `.../auth/analytics.edit` | Sensitive | `craft login`, with the read scope | `properties.create`, `dataStreams.create` and `properties.delete` on the property the user names or picks — nothing else. Credentials granted before the edit scope joined the login set are topped up the first time a write command runs after that (`ensure_scope`) |
 
 Only one scope is being added: `analytics.edit`. The reads `craft configure`
 performs — finding the account, and checking whether the domain already has a
@@ -133,7 +133,8 @@ than merely documenting an intention.
    `the_admin_api_surface_is_the_one_documented_in_the_scope_submission`.)
 
    It issues exactly one `DELETE`: `properties.delete`, against the single
-   property named on the command line, reached only from `craft delete --all`.
+   property named on the command line by `craft delete --all`, or picked in the
+   dashboard's site list with `d` and confirmed with `y` (`src/sites.rs`, `delete`).
    Nothing calls it in a loop, nothing infers a target, and the bare `craft
    delete` — the command without the flag — still changes nothing in Analytics
    at all. It forgets the property in anacraft's own config so the dashboard
@@ -167,7 +168,7 @@ than merely documenting an intention.
    This is the pattern: the grant is one scope wide, and what the app does with
    it is narrower than what the scope allows — the writes are three named
    methods against resources the user typed, two of them additive, and the one
-   destructive method is behind a flag. (`src/configure.rs`, `pick_account`.)
+   destructive method is behind a flag or a confirmation. (`src/configure.rs`, `pick_account`.)
 
 **Where the data goes.** Nowhere. Tokens are written to `~/.anacraft/token.json`
 at mode `0600` on the user's own machine, alongside no copy of any report.

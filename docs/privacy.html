@@ -333,7 +333,7 @@ and events, broken down by things like date, page, country, device and traffic s
 of properties your account can open. The edit scope is only ever used to
 create a GA4 property and its web stream for a domain you name (<code>n</code> in the dashboard,
 <code>craft configure</code>, or <code>configure_site</code> over MCP), and by
-<code>craft delete --all</code>, which deletes exactly the property you name. Keeping the edit scope on
+<code>craft delete --all</code> or <code>d</code> in the dashboard's site list, which delete exactly the property you name or pick. Keeping the edit scope on
 the same consent screen as the read one is deliberate: signing in once is the whole browser trip, and
 setup never has to interrupt the guide with a second one.</p>
 <p>anacraft does not request your name, profile, or any other Google service, so reports and setup both
@@ -377,7 +377,7 @@ operating system assigns for that one login, and the reply is checked against a 
 <code>https://www.googleapis.com/auth/analytics.edit</code> for the two write commands. The write scope
 is wider than the code's use of it — it could change any configuration — so what keeps it bounded is
 that anacraft issues no analytics writes except that create and the
-one named delete behind <code>craft delete --all</code>, each against a domain or property you typed.</p>
+one named delete behind <code>craft delete --all</code> and the site list's <code>d</code>, each against a domain or property you typed or picked.</p>
 <p><b>By not keeping it.</b> The strongest protection here is structural: there is no account to
 compromise and no copy of your analytics anywhere but your own machine.</p>
 <p><b>Revocation.</b> You can withdraw access at any time — <code>anacraft logout</code> revokes the
