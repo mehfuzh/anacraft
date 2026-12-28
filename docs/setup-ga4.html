@@ -310,8 +310,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
     <div class="nav-links">
-      <a href="/audit.html">Audit</a>
-      <a href="/alerts.html">Alerts</a>
+      <a href="/agents.html">Agents</a>
       <a href="/mcp.html">MCP</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
@@ -338,9 +337,8 @@
 <p><a href="/app/">Sign in at anacraft.dev/app</a> with Google, choose
 <b>Create a new property</b>, and give it your site's URL. It creates the property and the web data
 stream and hands you the gtag.js snippet with your measurement id already in both of the places it
-belongs, with a copy button. Nothing to install, and nothing to pay: the page is free, and so is
-<code>craft serve</code>, which runs the same page on your own machine.</p>
-<p>From a terminal, the same thing is one command, <code>craft configure</code>, part of the $2.99
+belongs, with a copy button. Nothing to install, and nothing to pay.</p>
+<p>From a terminal, press <code>n</code> in <code>craft</code> or run one command. Either is part of the $2.99
 <a href="/pricing.html">Anacrafter</a> plan (<a href="/#start">install anacraft</a> first):</p>
 <pre class="code"><span class="k">$</span> craft configure <span class="k">yoursite.com</span></pre>
 <p>Either way, it creates nothing if the domain already has a property — you get that one's tag
@@ -473,7 +471,7 @@ commands connect the dashboard:</p>
 
 <span class="d"># save one as the default, by numeric property id</span>
 <span class="k">$</span> craft use 397412345</pre>
-<p>Then <code>craft</code> opens the CMO view on your site, <code>craft dash</code> the dashboard on real numbers, and <code>craft live</code> is the
+<p>Then <code>craft</code> opens the dashboard on real numbers, and its RIGHT NOW panel is the
 fastest confirmation that your tag is still firing. The
 <a href="/#start">quick start</a> covers the rest of the commands.</p>
 

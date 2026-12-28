@@ -10,7 +10,7 @@ use ratatui::style::Color;
 use crate::theme::{glyph, ore, Kind, Metric};
 
 /// Truecolor is disabled when stdout isn't a TTY, when NO_COLOR is set,
-/// when TERM says dumb, and always under test — so `anacraft pages > report.txt`
+/// when TERM says dumb, and always under test — so `craft props > sites.txt`
 /// stays clean.
 fn color_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
@@ -129,64 +129,6 @@ pub fn value(metric: &Metric, raw: f64) -> String {
     }
 }
 
-/// A block bar. `frac` is clamped to 0..=1; empty space reads as unmined stone.
-pub fn bar(frac: f64, cells: usize, block: char, color: Color) -> String {
-    let frac = frac.clamp(0.0, 1.0);
-    let filled = (frac * cells as f64).round() as usize;
-    let filled = filled.min(cells);
-    let mined = block.to_string().repeat(filled);
-    let stone = glyph::EMPTY.to_string().repeat(cells - filled);
-    format!("{}{}", paint(&mined, color), dim(&stone))
-}
-
-/// Period-over-period change. For bounce rate, down is good — callers pass
-/// `lower_is_better` so the arrow colors match intent.
-pub fn delta(current: f64, previous: f64, lower_is_better: bool) -> String {
-    if previous <= 0.0 {
-        return String::new();
-    }
-    let change = (current - previous) / previous * 100.0;
-    if !change.is_finite() || change.abs() < 0.5 {
-        return dim("— flat");
-    }
-    let rising = change > 0.0;
-    let good = rising != lower_is_better;
-    let arrow = if rising { glyph::UP } else { glyph::DOWN };
-    let color = if good {
-        ore::emerald()
-    } else {
-        ore::redstone()
-    };
-    paint(&format!("{arrow}{:.0}%", change.abs()), color)
-}
-
-/// Sparkline over a daily series, drawn with block heights.
-pub fn sparkline(values: &[f64], color: Color) -> String {
-    paint(&spark_glyphs(values), color)
-}
-
-/// The sparkline without the ANSI, for the renderers that send a series
-/// somewhere a terminal escape is literal text rather than a color — a Slack
-/// message, a JSON field. Same glyph mapping as `sparkline`, which paints this.
-pub fn spark_glyphs(values: &[f64]) -> String {
-    if values.is_empty() {
-        return String::new();
-    }
-    let max = values.iter().cloned().fold(f64::MIN, f64::max);
-    let min = values.iter().cloned().fold(f64::MAX, f64::min);
-    let span = (max - min).max(f64::EPSILON);
-
-    values
-        .iter()
-        .map(|v| {
-            let norm = (v - min) / span;
-            let idx = ((norm * (glyph::SPARK.len() - 1) as f64).round() as usize)
-                .min(glyph::SPARK.len() - 1);
-            glyph::SPARK[idx]
-        })
-        .collect()
-}
-
 /// How full to draw a metric's bar.
 ///
 /// Scaling every count against the largest one in the group makes small-but-
@@ -202,72 +144,6 @@ pub fn bar_fraction(metric: &Metric, current: f64, previous: f64) -> f64 {
         _ if current > 0.0 => 2.0 / 3.0,
         _ => 0.0,
     }
-}
-
-/// One headline metric: name, value, delta, and a bar.
-pub fn metric_block(metric: &Metric, current: f64, previous: f64) -> String {
-    let plain_label = format!("{} ({})", metric.craft, metric.plain);
-    let label = format!(
-        "{} {}",
-        bold(&paint(metric.craft, (metric.color)())),
-        dim(&format!("({})", metric.plain))
-    );
-
-    // Pad on the uncolored text, then colorize: ANSI escapes have no display
-    // width but do count toward format!'s width specifier.
-    let pad = 34usize.saturating_sub(width(&plain_label));
-    let shown = format!("{:>10}", value(metric, current));
-
-    let lower_is_better = metric.api == "bounceRate";
-    let change = delta(current, previous, lower_is_better);
-    let frac = bar_fraction(metric, current, previous);
-
-    format!(
-        "  {label}{}{}  {change}\n  {}\n\n",
-        " ".repeat(pad),
-        bold(&shown),
-        bar(frac, 24, metric.glyph, (metric.color)())
-    )
-}
-
-/// A ranked table (top pages, sources, countries) drawn as ore rows.
-pub fn ranked_table(rows: &[(String, f64)], unit: &str, label_cells: usize) -> String {
-    let peak = rows.iter().map(|(_, v)| *v).fold(0.0_f64, f64::max);
-    let mut out = String::new();
-
-    for (i, (name, value)) in rows.iter().enumerate() {
-        let color = crate::theme::ramp(i);
-        let mut label: String = name.chars().take(label_cells).collect();
-        if width(name) > label_cells {
-            label.pop();
-            label.push('…');
-        }
-        let frac = if peak > 0.0 { value / peak } else { 0.0 };
-        out.push_str(&format!(
-            "  {} {:<width$}  {}  {:>9} {}\n",
-            paint(&format!("{:>2}", i + 1), ore::stone()),
-            label,
-            bar(frac, 18, glyph::FULL, color),
-            bold(&commas(*value)),
-            dim(unit),
-            width = label_cells,
-        ));
-    }
-    out
-}
-
-/// Achievement toast, Minecraft-style.
-pub fn toast(title: &str, detail: &str) -> String {
-    format!(
-        "  {} {}\n    {}\n",
-        paint(glyph::BANNER, ore::gold()),
-        bold(&paint("ACHIEVEMENT GET!", ore::gold())),
-        format_args!(
-            "{} — {}",
-            paint(&format!("\"{title}\""), ore::xp()),
-            dim(detail)
-        ),
-    )
 }
 
 #[cfg(test)]
@@ -319,26 +195,12 @@ mod tests {
     }
 
     #[test]
-    fn bars_never_exceed_their_cell_count() {
-        for frac in [-1.0, 0.0, 0.5, 1.0, 9.9] {
-            let drawn = bar(frac, 24, glyph::FULL, ore::grass());
-            assert_eq!(drawn.chars().count(), 24, "frac {frac} broke the bar width");
-        }
-    }
-
-    #[test]
     fn small_metrics_still_get_a_visible_bar() {
         // The bug this guards: scaling every count against the largest metric
         // in the group rounded conversions (312) next to page views (41,776)
         // down to an empty bar.
         let frac = bar_fraction(&DIAMONDS, 312.0, 258.0);
         assert!(frac > 0.5, "small-but-growing metric collapsed to {frac}");
-
-        let drawn = bar(frac, 24, DIAMONDS.glyph, (DIAMONDS.color)());
-        assert!(
-            drawn.contains(DIAMONDS.glyph),
-            "conversions bar rendered empty"
-        );
     }
 
     #[test]
@@ -352,23 +214,6 @@ mod tests {
         // A 41% bounce rate should fill 41% of the bar regardless of history.
         let frac = bar_fraction(&crate::theme::CREEPER_RATE, 0.412, 0.478);
         assert!((frac - 0.412).abs() < f64::EPSILON);
-    }
-
-    #[test]
-    fn delta_flips_arrow_colour_for_lower_is_better() {
-        // Bounce rate falling is good news; users falling is not.
-        assert!(delta(0.41, 0.48, true).contains(glyph::DOWN));
-        assert!(delta(1200.0, 1000.0, false).contains(glyph::UP));
-        assert_eq!(delta(100.0, 0.0, false), "", "no baseline means no delta");
-        assert!(delta(1000.0, 1000.0, false).contains("flat"));
-    }
-
-    #[test]
-    fn sparkline_length_matches_input() {
-        let line = sparkline(&[1.0, 5.0, 3.0, 9.0], ore::grass());
-        assert_eq!(line.chars().count(), 4);
-        // A flat series must not divide by zero.
-        assert_eq!(sparkline(&[7.0, 7.0, 7.0], ore::grass()).chars().count(), 3);
     }
 
     #[test]

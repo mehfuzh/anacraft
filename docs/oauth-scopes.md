@@ -10,8 +10,8 @@ is written to be pasted into the Cloud Console verification form.
 | --- | --- | --- | --- |
 | `openid` | Non-sensitive | `craft login` | Keying a subscription to an account so it survives a new laptop |
 | `email` | Non-sensitive | `craft login` | Naming the account in support questions |
-| `.../auth/analytics.readonly` | Sensitive | `craft login` | Every report, the dashboard, `craft watch`, `craft mcp`, and the `accounts.list` / `properties.list` / `dataStreams.list` reads `craft configure` does before it creates anything |
-| `.../auth/analytics.edit` | Sensitive | `craft login`, with the read scope | `properties.create`, `dataStreams.create` and `properties.delete` on the property the user names, plus `keyEvents.create` and an update-masked `enhancedMeasurementSettings.patch` behind `craft audit --fix` — nothing else. Credentials granted before the edit scope joined the login set are topped up the first time a write command runs after that (`ensure_scope`) |
+| `.../auth/analytics.readonly` | Sensitive | `craft login` | The dashboard, `craft mcp`, and the `accounts.list` / `properties.list` / `dataStreams.list` reads `craft configure` does before it creates anything |
+| `.../auth/analytics.edit` | Sensitive | `craft login`, with the read scope | `properties.create`, `dataStreams.create` and `properties.delete` on the property the user names — nothing else. Credentials granted before the edit scope joined the login set are topped up the first time a write command runs after that (`ensure_scope`) |
 
 Only one scope is being added: `analytics.edit`. The reads `craft configure`
 performs — finding the account, and checking whether the domain already has a
@@ -27,7 +27,7 @@ assessment with it.
 
 ## Why the scope's write half is used
 
-Two commands, and no others.
+Creating a site and deleting one, and nothing else.
 
 ### `craft configure`
 
@@ -49,27 +49,15 @@ both:
 | [`properties.create`](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties/create) | `https://www.googleapis.com/auth/analytics.edit` |
 | [`properties.dataStreams.create`](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties.dataStreams/create) | `https://www.googleapis.com/auth/analytics.edit` |
 
-### `craft serve`
+### `n` in the dashboard, and `configure_site` over MCP
 
-The same two calls as `craft configure`, made for a page in a browser instead
-of a terminal. `craft serve` runs an HTTP API on `127.0.0.1` and opens a page
-on it where somebody signs in, picks or creates a property, and copies the tag;
-`POST /v1/properties` is `craft configure` underneath, calling the same
-`configure::setup` and so making `properties.create` and `dataStreams.create`.
-`DELETE /v1/properties/{id}` is `craft delete --all` underneath, making
-`properties.delete` — Google's soft delete, into a trash the console restores
-from for 35 days — and it is opt-in twice the way the command is: the id in the
-path, and the same id again in `?confirm=`.
-
-It adds no scope and no call. What it adds is a second way to reach the three
-that are already here, which is why it is named: the surface a reviewer can run
-is not the same as the surface a reviewer is told about unless both are
-written down. Every endpoint it serves is at
-[anacraft.dev/serve.html](https://anacraft.dev/serve.html).
+The same two calls as `craft configure`, through the same function
+(`configure::setup`). `n` asks for the domain in the dashboard window;
+`configure_site` takes it from an MCP client. Neither adds a scope or a call.
 
 ### anacraft.dev/app
 
-The `craft serve` pages, for people with nothing installed: a static site
+For people with nothing installed: a static site
 (`docs/app/app.js`) where somebody signs in with Google, picks or creates a
 property and copies its tag. It makes the same calls from the visitor's own
 browser, with the visitor's own access token, straight to Google:
@@ -80,41 +68,6 @@ behind the same two-step confirmation. Report data never reaches it.
 There is no server behind it. Google's flow for browser apps hands the access
 token to the page, which keeps it in the tab's session storage for at most an
 hour; no refresh token is requested and nothing is stored anywhere else.
-
-### `craft audit --fix`
-
-`craft audit` reads a property and reports what is wrong with how it measures:
-events configured as outcomes that never fire, page views counted twice,
-payment pages credited with conversions. It is a read-only command and it stays
-one.
-
-Most of what it finds cannot be fixed from an API at all — an event the site is
-not sending cannot be made to arrive by changing a setting. Two things can, and
-`--fix` is the flag that does them:
-
-| Call | What it does | Documented scope |
-| --- | --- | --- |
-| [`properties.keyEvents.create`](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties.keyEvents/create) | Marks an event the property is **already recording** as an outcome, so conversion reports count it | `https://www.googleapis.com/auth/analytics.edit` |
-| [`properties.dataStreams.updateEnhancedMeasurementSettings`](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1alpha/properties.dataStreams/updateEnhancedMeasurementSettings) | Turns on automatic measurement the tag on the site already supports — scrolls, outbound clicks, video engagement, file downloads | `https://www.googleapis.com/auth/analytics.edit` |
-
-Neither writes data, changes history, or alters what the site sends. Both are
-undone from the Analytics console in one click — key events under Admin →
-Events, measurement under Admin → Data Streams → Enhanced measurement.
-
-Two of GA4's enhanced measurement toggles are deliberately **not** in that
-second row. Site search and form interactions record what a visitor typed — the
-query, and which fields of a form were touched — and whether a site collects
-that is a question about its privacy policy rather than about whether its
-analytics are configured correctly. A person running `--fix` to mark a key
-event has not agreed to start collecting typed input. Both are still reported
-by the audit, with the plan line naming them as staying off; neither is ever
-written. (`src/audit.rs`, `MEASURED`; pinned by
-`the_fix_never_switches_on_collection_of_what_a_visitor_typed`.)
-
-The second is the only call in this app against the Admin API's `v1alpha`
-surface, because enhanced measurement has never been promoted to `v1beta`.
-Everything read from it is optional: a check that cannot reach it is reported
-as not run rather than as a pass.
 
 ## Justification
 
@@ -174,32 +127,10 @@ than merely documenting an intention.
    entirely within access it already holds and shows no consent screen.
    (Pinned by the tests `signing_in_asks_for_analytics_and_nothing_else` and
    `the_write_scope_is_the_narrowest_one_that_creates_a_property`.)
-2. **It modifies two named settings, additively, and deletes only what the
-   user names.** The grant permits updating any property, stream, setting or
-   user. The client reaches two, both behind `craft audit --fix`, and both in
-   the direction of collecting more rather than less:
-
-   - `keyEvents.create` marks an event the property is already recording as an
-     outcome. It is a create, not an update; it changes no existing resource,
-     and the events it can mark are a literal list in the source
-     (`src/audit.rs`, `OUTCOMES`) rather than anything inferred at runtime.
-   - `enhancedMeasurementSettings.patch` is the only `PATCH` in the client. It
-     is sent with an `updateMask` naming the exact fields to change, so it
-     cannot reach a setting the command did not print first, and the function
-     that builds it has no argument that can express `false` — it sets
-     measurement toggles on and has no way to turn one off. The worst outcome
-     of a defect in it is an event being collected that nobody asked for, which
-     the console undoes in one click. (Pinned by
-     `nothing_the_fix_path_writes_can_turn_collection_off`.)
-
-   There is no `PUT` anywhere in the client: a whole-resource replace is how a
-   write meant to change one setting silently changes four, and nothing here
-   has a reason to want that.
-
-   Both are reached only from `craft audit --fix` — never from `craft audit`,
-   which stays a read-only command. Every change is printed as a plan under the
-   finding that motivates it before the flag is passed, and printed again, one
-   line per write, as it is made.
+2. **It updates nothing, and deletes only what the user names.** The grant
+   permits updating any property, stream, setting or user. There is no `PUT` and
+   no `PATCH` anywhere in the client. (Pinned by
+   `the_admin_api_surface_is_the_one_documented_in_the_scope_submission`.)
 
    It issues exactly one `DELETE`: `properties.delete`, against the single
    property named on the command line, reached only from `craft delete --all`.
@@ -234,15 +165,14 @@ than merely documenting an intention.
    console instead, because creating an account means accepting Google's terms
    and that is a decision to make in Google's own words, on Google's own page.
    This is the pattern: the grant is one scope wide, and what the app does with
-   it is narrower than what the scope allows — the writes are five named
-   methods against resources the user typed, four of them additive, and the one
+   it is narrower than what the scope allows — the writes are three named
+   methods against resources the user typed, two of them additive, and the one
    destructive method is behind a flag. (`src/configure.rs`, `pick_account`.)
 
 **Where the data goes.** Nowhere. Tokens are written to `~/.anacraft/token.json`
 at mode `0600` on the user's own machine, alongside no copy of any report.
 Analytics data is rendered to the terminal and is not transmitted to anacraft or
-to any third party. The only network calls are to Google's own APIs, plus — if
-the user configures them — a Slack webhook they supply and a subscription
+to any third party. The only network calls are to Google's own APIs, plus a subscription
 lookup that sees an account id and no analytics data.
 
 ## Demo video script
@@ -270,15 +200,7 @@ For the verification submission, recording the whole flow end to end:
    property locally and prints the console path, leaving the property intact in
    Analytics. This is the step that shows the grant is bounded by the code
    rather than by the scope.
-8. `craft audit` — the read-only report. Show a finding that offers a fix, the
-   `fix ·` line under it naming exactly what would change, and that running the
-   command has changed nothing in Analytics.
-9. `craft audit --fix` — the opt-in. Show each write printed as it is made,
-   then the Analytics console with the key event now marked and the measurement
-   toggle now on. Then show both being undone in the console in a click, which
-   is the point: the command is a shortcut through settings the user could have
-   changed by hand, not a capability they did not otherwise have.
-10. `craft delete example.com --all` — the opt-in. Show the property moving to
+8. `craft delete example.com --all` — the opt-in. Show the property moving to
    the Analytics trash, the terminal naming the 35-day restore window, and then
    the console with the property sitting in Admin → Account → Trash, restorable.
    One property, the one named on the command line.

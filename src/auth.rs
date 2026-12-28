@@ -206,14 +206,6 @@ fn account_from_id_token(id_token: &str) -> Option<Account> {
         .filter(|a| !a.sub.is_empty())
 }
 
-/// Set while the CMO screen is up: a sign-in it starts says nothing on
-/// stdout, which would print over the screen. The screen says it instead.
-static QUIET: AtomicBool = AtomicBool::new(false);
-
-pub fn quiet(on: bool) {
-    QUIET.store(on, Ordering::Relaxed);
-}
-
 pub struct Auth {
     http: reqwest::Client,
     creds: ClientCreds,
@@ -221,6 +213,26 @@ pub struct Auth {
 
 /// Which kind of trip through the consent screen this is.
 ///
+/// Set while a full-screen view is up: a sign-in it starts prints nothing,
+/// because stdout is the screen. The view says what to do instead.
+static QUIET: AtomicBool = AtomicBool::new(false);
+
+/// Keeps sign-ins quiet for as long as it is held.
+pub struct Quiet(());
+
+impl Quiet {
+    pub fn on() -> Quiet {
+        QUIET.store(true, Ordering::Relaxed);
+        Quiet(())
+    }
+}
+
+impl Drop for Quiet {
+    fn drop(&mut self) {
+        QUIET.store(false, Ordering::Relaxed);
+    }
+}
+
 /// `Additional` carries the sentence explaining what the extra permission is
 /// for — a person asked for more access mid-command deserves to read why before
 /// the browser opens rather than after — and the scope itself, so the check
@@ -310,23 +322,13 @@ impl Auth {
 
     /// Full interactive login: PKCE + loopback redirect + browser handoff.
     pub async fn login(&self) -> Result<()> {
-        self.login_landing(&Landing::plain(
-            "Logged in",
-            "anacraft is connected to your Google Analytics account. \
+        self.consent(SCOPE, Grant::Fresh)
+            .await?
+            .show(&Landing::plain(
+                "Logged in",
+                "anacraft is connected to your Google Analytics account. \
              You can close this tab and return to the terminal.",
-        ))
-        .await
-    }
-
-    /// The same login, leaving the browser somewhere the caller chooses.
-    ///
-    /// "Return to the terminal" is the right thing to say to somebody who
-    /// typed `craft login` there, and the wrong thing to say to somebody who
-    /// clicked a button on a page `craft serve` is holding open — they are
-    /// not going back to a terminal, they are going back to the page, and it
-    /// is one link away.
-    pub async fn login_landing(&self, landing: &Landing<'_>) -> Result<()> {
-        self.consent(SCOPE, Grant::Fresh).await?.show(landing);
+            ));
         Ok(())
     }
 
@@ -415,7 +417,7 @@ impl Auth {
         }
         let _ = open::that(&auth_url);
 
-        let (code, tab) = wait_for_code(&listener, &state)?;
+        let (code, tab) = wait_for_code(&listener, &state).await?;
 
         let fresh = self.exchange(&code, &verifier, &redirect_uri).await?;
         let granted = fresh.scope.clone().unwrap_or_else(|| scope.to_string());
@@ -543,7 +545,6 @@ fn extend_scopes(stored: Option<&Tokens>, wanted: &str) -> String {
     }
 }
 
-/// Block on the single redirect hit from the browser and pull `code` out of it.
 /// One PKCE pair: the secret kept here and the digest sent to the provider.
 pub(crate) struct Pkce {
     pub verifier: String,
@@ -576,23 +577,12 @@ pub(crate) fn nonce(len: usize) -> String {
 
 /// The page the browser is left looking at once the redirect has come back.
 ///
-/// An argument rather than a constant because the sentence differs by caller —
-/// "connected to your Google Analytics account" is the wrong thing to say
-/// about a Slack install — and, since `craft configure` moved behind the
-/// subscription, because one of these pages has something to ask for.
+/// An argument rather than a constant because the sentence differs by caller,
+/// and because the paywall's page has something to ask for.
 #[derive(Clone, Copy)]
 pub struct Landing<'a> {
     pub title: &'a str,
     pub body: &'a str,
-    /// Where to send the browser on its own, if anywhere.
-    ///
-    /// A landing that exists to get somebody back where they were should not
-    /// make them click to get there — `craft serve`'s does, and the sign-in it
-    /// ends is the last step before a page that was already waiting. A landing
-    /// that exists to *ask* something, like the paywall's, must never move on
-    /// by itself, which is why this is opt-in and per-caller rather than
-    /// implied by having a [`Cta`].
-    pub redirect: Option<&'a str>,
     /// The one link this page is allowed to carry.
     ///
     /// A tab that has just handed over a permission is the cheapest place
@@ -617,7 +607,6 @@ impl<'a> Landing<'a> {
         Landing {
             title,
             body,
-            redirect: None,
             cta: None,
         }
     }
@@ -698,15 +687,32 @@ impl Consented {
 ///
 /// Hands back the tab alongside the code. What to say on it is the caller's
 /// decision and, for `craft configure`, one it cannot make yet — see [`Tab`].
-pub(crate) fn wait_for_code(listener: &TcpListener, expected_state: &str) -> Result<(String, Tab)> {
-    for stream in listener.incoming() {
-        let mut stream = stream?;
-        let request_line = {
-            let mut reader = BufReader::new(&stream);
-            let mut line = String::new();
-            reader.read_line(&mut line)?;
-            line
+///
+/// Yields between looks at the socket rather than blocking on it, so the
+/// dashboard can keep drawing while it waits and drop this to cancel.
+async fn wait_for_code(listener: &TcpListener, expected_state: &str) -> Result<(String, Tab)> {
+    listener.set_nonblocking(true)?;
+    loop {
+        let mut stream = match listener.accept() {
+            Ok((stream, _)) => stream,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                continue;
+            }
+            Err(e) => return Err(e.into()),
         };
+        // Some platforms hand the listener's non-blocking mode down. The
+        // timeout is for a browser that opens a spare connection and never
+        // sends anything on it.
+        stream.set_nonblocking(false)?;
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(2)))?;
+        let mut request_line = String::new();
+        if BufReader::new(&stream)
+            .read_line(&mut request_line)
+            .is_err()
+        {
+            continue;
+        }
 
         // "GET /?code=...&state=... HTTP/1.1"
         let target = request_line.split_whitespace().nth(1).unwrap_or("/");
@@ -772,7 +778,6 @@ pub(crate) fn wait_for_code(listener: &TcpListener, expected_state: &str) -> Res
             },
         ));
     }
-    bail!("browser never completed the login")
 }
 
 fn respond(stream: &mut TcpStream, html: &str) {
@@ -859,12 +864,7 @@ fn mark_svg(fill: &str) -> String {
 /// previous hardcoded one did, and a light palette gets a readable light page
 /// for free.
 fn page(landing: &Landing<'_>, tone: Tone) -> String {
-    let Landing {
-        title,
-        body,
-        redirect,
-        cta,
-    } = landing;
+    let Landing { title, body, cta } = landing;
     let p = crate::theme::palette();
     let (ink, card, fg, dim, shadow) =
         (hex(p.ink), hex(p.bg), hex(p.fg), hex(p.sage), hex(p.shadow));
@@ -896,22 +896,9 @@ fn page(landing: &Landing<'_>, tone: Tone) -> String {
         None => String::new(),
     };
 
-    // Sent as a meta refresh rather than a redirect status: the response is
-    // already being written to a tab that is looking at it, and the card below
-    // stays on screen for the instant before the move — and for good, in a
-    // browser that refuses to follow it, where the button is still there.
-    let go = match redirect {
-        Some(url) => format!(
-            "<meta http-equiv=refresh content=\"0;url={}\">",
-            escape(url)
-        ),
-        None => String::new(),
-    };
-
     format!(
         "<!doctype html><html lang=en><meta charset=utf-8>\
          <meta name=viewport content=\"width=device-width,initial-scale=1\">\
-         {go}\
          <title>anacraft — {title}</title>\
          <style>\
          *{{box-sizing:border-box}}\
@@ -1082,43 +1069,6 @@ mod tests {
     }
 
     #[test]
-    fn a_landing_with_somewhere_to_be_sends_the_browser_there() {
-        let sent = page(
-            &Landing {
-                title: "Signed in",
-                body: "body",
-                redirect: Some("http://127.0.0.1:52413/#k=abc&x=1"),
-                cta: None,
-            },
-            Tone::Good,
-        );
-        // The refresh has to be in the head, before the card, or a slow render
-        // shows the card and stays on it.
-        assert!(sent.contains("<meta http-equiv=refresh content=\"0;url="));
-        // And the URL goes through the same escaping the button's does: an `&`
-        // in an attribute is an entity or it is a bug.
-        assert!(sent.contains("k=abc&amp;x=1"));
-
-        // A landing that asks something must never move on by itself, and
-        // neither must the plain one every other caller uses.
-        let asking = page(
-            &Landing {
-                title: "One thing left",
-                body: "body",
-                redirect: None,
-                cta: Some(Cta {
-                    label: "Become an Anacrafter",
-                    url: "https://buy.stripe.com/x",
-                    note: "$2.99/month",
-                }),
-            },
-            Tone::Good,
-        );
-        assert!(!asking.contains("http-equiv=refresh"));
-        assert!(!page(&Landing::plain("Logged in", "body"), Tone::Good).contains("http-equiv"));
-    }
-
-    #[test]
     fn the_paywall_button_carries_an_escaped_checkout_url() {
         // The checkout URL has a query string, so the `&` between its
         // parameters has to survive the trip through an HTML attribute.
@@ -1126,7 +1076,6 @@ mod tests {
             &Landing {
                 title: "One thing left",
                 body: "body",
-                redirect: None,
                 cta: Some(Cta {
                     label: "Become an Anacrafter",
                     url: "https://buy.stripe.com/x?client_reference_id=t&prefilled_email=a%40b.co",
@@ -1336,20 +1285,20 @@ mod tests {
         let _ = stream.flush();
     }
 
-    #[test]
-    fn captures_the_authorization_code() {
+    #[tokio::test]
+    async fn captures_the_authorization_code() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
 
         thread::spawn(move || hit(port, "/?code=4%2FabcXYZ&state=secret"));
 
-        let (code, tab) = wait_for_code(&listener, "secret").unwrap();
+        let (code, tab) = wait_for_code(&listener, "secret").await.unwrap();
         assert_eq!(code, "4/abcXYZ");
         tab.show(&DONE);
     }
 
-    #[test]
-    fn ignores_favicon_before_the_real_redirect() {
+    #[tokio::test]
+    async fn ignores_favicon_before_the_real_redirect() {
         // Browsers routinely request /favicon.ico on the same port; that must
         // not be mistaken for the redirect and abort the login.
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
@@ -1361,30 +1310,36 @@ mod tests {
             hit(port, "/?code=realcode&state=secret");
         });
 
-        let (code, tab) = wait_for_code(&listener, "secret").unwrap();
+        let (code, tab) = wait_for_code(&listener, "secret").await.unwrap();
         assert_eq!(code, "realcode");
         tab.show(&DONE);
     }
 
-    #[test]
-    fn rejects_a_mismatched_state() {
+    #[tokio::test]
+    async fn rejects_a_mismatched_state() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
 
         thread::spawn(move || hit(port, "/?code=abc&state=attacker"));
 
-        let err = wait_for_code(&listener, "secret").unwrap_err().to_string();
+        let err = wait_for_code(&listener, "secret")
+            .await
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("state mismatch"), "got: {err}");
     }
 
-    #[test]
-    fn surfaces_a_denied_consent() {
+    #[tokio::test]
+    async fn surfaces_a_denied_consent() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
 
         thread::spawn(move || hit(port, "/?error=access_denied&state=secret"));
 
-        let err = wait_for_code(&listener, "secret").unwrap_err().to_string();
+        let err = wait_for_code(&listener, "secret")
+            .await
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("access_denied"), "got: {err}");
     }
 }

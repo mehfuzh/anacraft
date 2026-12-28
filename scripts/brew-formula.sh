@@ -28,7 +28,7 @@ sha() {
 
 cat <<RUBY
 class Anacraft < Formula
-  desc "Google Analytics for marketers: Claude audits your site and watches what moves"
+  desc "Create, switch and monitor Google Analytics sites in one terminal window"
   homepage "https://anacraft.dev"
   version "${version}"
   license "BUSL-1.1"
@@ -62,9 +62,8 @@ class Anacraft < Formula
 
   def caveats
     <<~EOS
-      Run \`craft\` to sign in with Google, pick or set up your site, and see
-      Claude's audit of what is missing and what to do, beside what moved.
-      \`craft dash\` is the live dashboard; \`craft --help\` lists the rest.
+      Run \`craft\` to open the dashboard. Press s to sign in and pick a site,
+      n to create one. \`craft --help\` lists the rest.
     EOS
   end
 

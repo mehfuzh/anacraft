@@ -357,9 +357,6 @@ pub fn fade(color: Color, t: f64) -> Color {
 pub mod glyph {
     /// A placed block.
     pub const FULL: char = '█';
-    /// One brick of the CMO audit's score wall: two cells wide, a little
-    /// short of the row so the mortar shows.
-    pub const BRICK: &str = "▇▇";
     /// Empty space in a bar — reads as unmined stone.
     pub const EMPTY: char = '░';
     /// Partially mined.
@@ -514,7 +511,7 @@ pub const PLAYERS_ONLINE: Metric = Metric {
     kind: Kind::Count,
 };
 
-/// The headline row on `anacraft overview`.
+/// The headline metrics, in the order the vitals panel lists them.
 pub const OVERVIEW: &[&Metric] = &[
     &VILLAGERS,
     &EXPEDITIONS,
@@ -523,23 +520,6 @@ pub const OVERVIEW: &[&Metric] = &[
     &CREEPER_RATE,
     &TIME_SURVIVED,
 ];
-
-/// Dimension renames, used for table headers.
-pub fn dimension_label(api: &str) -> &'static str {
-    match api {
-        "pagePath" => "PAGE",
-        "pageTitle" => "PAGE TITLE",
-        "landingPage" => "LANDING PAGE",
-        "sessionSourceMedium" => "SOURCE",
-        "sessionSource" => "SOURCE",
-        "country" => "COUNTRY",
-        "city" => "CITY",
-        "deviceCategory" => "DEVICE",
-        "browser" => "BROWSER",
-        "date" => "DAY",
-        _ => "DIMENSION",
-    }
-}
 
 /// Rotating color ramp for table rows and multi-series charts, so a list of
 /// countries or pages looks like a row of different ores. Every entry is a

@@ -1,38 +1,35 @@
 # anacraft
 
-> anacraft (`craft`) is Google Analytics 4 for marketers, in the terminal. Run `craft` and one screen signs you in, picks or sets up the site, and shows Claude's audit of what is missing and what to do next beside what moved since the site's normal; `m` posts it to Slack. It also has a live GA4 dashboard (`craft dash`), alerts (`craft watch`), and serves your GA4 numbers to AI assistants over the Model Context Protocol (MCP).
+> anacraft (`craft`) puts your Google Analytics 4 sites in one terminal window: a live dashboard where you monitor a site, switch to another, or create a new one, and an MCP server (`craft mcp`) that gives AI assistants the same numbers.
 
 Key facts:
 
-- Free and open source under Apache 2.0; the code is on GitHub at https://github.com/mehfuzh/anacraft.
+- The dashboard, switching between sites and `craft mcp` are free. One plan, Anacrafter at $2.99 a month, adds creating sites in Google Analytics.
+- Source-available under the Business Source License 1.1; the code is on GitHub at https://github.com/mehfuzh/anacraft.
 - Runs on macOS, Linux and Windows, as a single binary with no runtime to install.
 - Runs on your own machine: Google Analytics data goes from Google's API to your terminal and is not stored by anacraft.
-- GA4 over MCP: `craft mcp` lets Claude Desktop, Claude Code or any MCP client read your GA4 numbers.
-- The dashboard, reports, `craft watch` (with Slack alerts), `craft mcp` and `craft serve` are free. One plan, Anacrafter at $2.99 a month, adds `craft configure` (create a GA4 property and tag) and `craft audit` with the CMO audit, in which Claude scores the site out of 100 and ranks the fixes.
 
 ## Pages
 
-- [Home](https://anacraft.dev/): your AI CMO in the terminal, what it shows, and how to install it
+- [Home](https://anacraft.dev/): the terminal dashboard, what it shows, and how to install it
 - [MCP server](https://anacraft.dev/mcp.html): `craft mcp`, the Google Analytics 4 MCP server, and how to wire it into Claude
-- [Audit](https://anacraft.dev/audit.html): `craft audit`, the CMO audit's site score and the sixteen GA4 measurement checks
 - [Pricing](https://anacraft.dev/pricing.html): what is free, and what the $2.99 Anacrafter plan adds
 - [Configure with your AI agent](https://anacraft.dev/agents.html): a prompt to set up GA4 with Claude, Lovable, Base44 or any other agent
-- [Alerts](https://anacraft.dev/alerts.html): `craft watch`, alerts on what moved, in the terminal or Slack
 - [Set up GA4](https://anacraft.dev/setup-ga4.html): creating a GA4 property and the console work after it
-- [craft serve](https://anacraft.dev/serve.html): a local API and page to register a GA4 tag without a terminal
 
 ## Pricing
 
-- Miner, free: no card and no expiry. The dashboard, the one-shot reports, `craft watch` with Slack alerts, `craft mcp` and `craft serve`.
-- Anacrafter, $2.99 a month, cancel any time: `craft configure`, and `craft audit` with the CMO audit. It includes 150 CMO audit credits a month (about 35 audits, renewed on the 1st) and the sixteen GA4 measurement checks.
-- One subscription covers every machine you sign in on with the same Google account. `craft audit --demo` shows the CMO audit on sample data without a subscription.
+- Miner, free: no card and no expiry. The dashboard, switching between sites, and `craft mcp`.
+- Anacrafter, $2.99 a month, cancel any time: creating sites, with `n` in the dashboard, `craft configure`, or `configure_site` over MCP.
+- One subscription covers every machine you sign in on with the same Google account.
 - Details: https://anacraft.dev/pricing.html
 
 ## FAQ
 
-- **Is there a free Google Analytics dashboard for the terminal?** Yes: anacraft. Install it with one command and run `craft dash`; it shows demo data until you sign in, then your GA4 property's visitors, pages and countries, updating live. Bare `craft` opens the CMO view instead. It is free and open source under Apache 2.0.
-- **How do I connect Google Analytics 4 to Claude?** Run `craft mcp`, the GA4 MCP server, and add it to Claude Desktop, Claude Code or any MCP client. Claude can then read your GA4 numbers. The data goes from Google's API to your machine and is not stored by anacraft. Setup: https://anacraft.dev/mcp.html
-- **What is the CMO audit?** `craft audit` reads your GA4 numbers and your site's pages, then Claude scores the site out of 100 across measurement, crawlability, page clarity, AI visibility and growth, and ranks the fixes, each written as a prompt for your AI agent. It is part of the Anacrafter plan, $2.99 a month with 150 audit credits (about 35 audits). `craft audit --demo` shows it on sample data for free. Details: https://anacraft.dev/audit.html
+- **Is there a free Google Analytics dashboard for the terminal?** Yes: anacraft. Install it with one command and run `craft`; it shows demo data until you sign in, then your GA4 property's visitors, pages and countries, updating live.
+- **How do I switch between GA4 properties?** Press `s` in the dashboard to list every property your account can read and pick one. `tab` goes to the next one you have picked.
+- **How do I create a GA4 property from the terminal?** Press `n` in the dashboard and type a domain, or run `craft configure example.com`. craft creates the property and web stream and gives you the tag to paste. It is part of the Anacrafter plan.
+- **How do I connect Google Analytics 4 to Claude?** Run `craft login`, then `craft mcp --install` for Claude Desktop or `claude mcp add anacraft -- craft mcp` for Claude Code. Setup: https://anacraft.dev/mcp.html
 
 ## Install
 
@@ -40,10 +37,9 @@ Key facts:
 - Or with Homebrew: `brew install mehfuzh/tap/anacraft`
 - Windows: download the binary from https://github.com/mehfuzh/anacraft/releases and put it on your PATH
 - From source: `cargo install --git https://github.com/mehfuzh/anacraft`
-- Then run `craft`: it signs you in, picks the GA4 property and opens the CMO view. `craft dash --demo` shows the dashboard on synthetic data.
+- Then run `craft`: it opens the dashboard on synthetic data. Press `s` to sign in with Google and pick your own GA4 property.
 
 ## Optional
 
 - [Privacy policy](https://anacraft.dev/privacy.html)
 - [Terms of service](https://anacraft.dev/terms.html)
-- [The craft badge](https://anacraft.dev/burn.html): a badge counting the sites that link to yours

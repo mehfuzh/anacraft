@@ -1,17 +1,9 @@
 //! `craft mcp` — the dashboard's numbers, over the Model Context Protocol.
 //!
-//! Stdio, mostly: an MCP client spawns the server as a child process and
+//! Stdio: an MCP client spawns the server as a child process and
 //! talks newline-delimited JSON-RPC over its pipes. The one hard rule that
 //! follows: **stdout belongs to the protocol**. Everything human-facing goes
 //! to stderr, which is why the error printing in `main.rs` uses `eprintln!`.
-//!
-//! The same [`Server`] also answers `POST /v1/mcp` on `craft serve`, for the
-//! clients that cannot spawn it — a strictly-confined snap, a Mac App Store
-//! build, anything in a container that cannot read the home directory the
-//! credentials live in. There the process stays outside the sandbox and the
-//! client is handed a loopback URL and a bearer token instead of a command.
-//! [`build`] is what the two transports have in common; everything below it
-//! is written once and serves both.
 //!
 //! All but one tool is a read. `configure_site` creates the GA4 property and
 //! web stream for a domain the account does not measure yet — the same work as
@@ -101,31 +93,15 @@ pub async fn serve(demo: bool, property: Option<&str>) -> Result<()> {
     server.run().await
 }
 
-/// The server, built and ready to answer, with nothing said about how the
-/// messages reach it.
-///
-/// Two transports share this. `serve` above pumps stdin and stdout; the
-/// `/v1/mcp` route in [`crate::serve`] hands over one HTTP body at a time.
-/// Everything that has to happen before the first message either way — the
-/// subscription check, the credentials, the badge — happens here, once, so the
-/// two cannot drift into answering differently.
-pub(crate) async fn build(demo: bool, property: Option<&str>) -> Result<Server> {
+/// The server, built and ready to answer: the subscription check and the
+/// credentials, before the first message.
+async fn build(demo: bool, property: Option<&str>) -> Result<Server> {
     let cfg = Config::load()?;
 
     // Same check the dashboard runs on the way in, for the supporter star it
     // keeps current. craft mcp is free, so nothing here waits on the answer.
     if !demo {
         crate::license::sync(&cfg).await;
-    }
-
-    // The badge's number, kept current by a session the assistant was having
-    // anyway. Nothing is served to the client from this and nothing is printed
-    // — stdout is the protocol here — so it is spawned and forgotten. Skipped
-    // in demo, which has no account and no badge to publish to.
-    if !demo {
-        if let Ok(id) = cfg.resolve_property(property) {
-            crate::burn::keep_current(&id);
-        }
     }
 
     let source = if demo {
@@ -363,9 +339,6 @@ impl Server {
 
         let payload = match name {
             "site_status" => site_status(ga, &property, days).await?,
-            "audit_site" => {
-                crate::audit::inspect(ga, &property, named.as_deref().unwrap_or(""), days).await?
-            }
             "live_visitors" => live_visitors(ga, &property).await?,
             "list_pages" => {
                 ranked(
@@ -608,28 +581,6 @@ const TOOLS: &[Tool] = &[
                       period before it, plus the daily user series and any milestones the numbers \
                       crossed. Start here for \"how are we doing\".",
         days: Some(DEFAULT_DAYS),
-        limit: false,
-        query: None,
-        read_only: true,
-    },
-    Tool {
-        name: "audit_site",
-        title: "Audit the measurement",
-        description: "How the property is measuring, rather than what it measured. Sixteen \
-                      checks: whether anything is marked as a key event and whether those \
-                      events ever fire, whether outcomes are arriving unmarked, whether the \
-                      stream is measuring what it was told to and recording what it \
-                      measures, whether purchases carry their revenue, whether page views \
-                      are counted twice, whether the site or a payment page is crediting \
-                      itself with conversions, whether an event stopped firing between one \
-                      window and the one before, whether the tag is firing on a development \
-                      machine. Each finding is graded and carries what it \
-                      means, and some carry a `fix` naming the one thing that would repair \
-                      them — `craft audit --fix` is what applies those, and this tool never \
-                      does. Run this before trusting the numbers from any other tool, and \
-                      whenever a number looks wrong — most numbers that look wrong are being \
-                      measured wrong.",
-        days: Some(crate::audit::DEFAULT_DAYS),
         limit: false,
         query: None,
         read_only: true,
@@ -883,10 +834,6 @@ pub(crate) async fn site_status(ga: &Ga, property: &str, days: u32) -> Result<Va
 }
 
 /// Shared by the live server and the demo, so both answer in one shape.
-///
-/// `craft overview --format json` renders through here too, so the number an
-/// assistant reads over MCP and the number a script pipes out of the CLI are
-/// the same number in the same shape.
 pub(crate) fn status_payload(
     totals: &[f64],
     prior: &[f64],
@@ -1337,7 +1284,6 @@ pub(crate) mod demo {
 
         let payload = match name {
             "site_status" => status_payload(&TOTALS, &PREVIOUS, &daily(&DAILY_USERS, days), false),
-            "audit_site" => crate::audit::inspect_demo(days),
             "live_visitors" => live_payload(&take(&LIVE, LIVE.len() as i64)),
             "list_pages" => ranked_payload("pagePath", "screenPageViews", &take(&PAGES, limit)),
             "list_referrers" => {
@@ -1801,70 +1747,6 @@ mod tests {
             .dispatch(request(7, "resources/list", json!({})))
             .await;
         assert_eq!(reply.unwrap()["error"]["code"], json!(-32601));
-    }
-
-    #[tokio::test]
-    async fn a_tool_whose_question_needs_a_longer_window_advertises_one() {
-        // The bug this guards: one shared default ran `audit_site` over seven
-        // days, where a key event that simply has not happened yet this week
-        // reads as a key event that is broken — which is the one thing an
-        // audit must never say when it is not true.
-        let mut server = server();
-        let reply = server
-            .dispatch(request(1, "tools/list", json!({})))
-            .await
-            .unwrap();
-        let listed = reply["result"]["tools"].as_array().unwrap().clone();
-
-        let advertised = |name: &str| -> Value {
-            listed
-                .iter()
-                .find(|t| t["name"] == name)
-                .expect("tool listed")["inputSchema"]["properties"]["days"]["default"]
-                .clone()
-        };
-        assert_eq!(advertised("site_status"), json!(DEFAULT_DAYS));
-        assert_eq!(advertised("audit_site"), json!(crate::audit::DEFAULT_DAYS));
-
-        // And the server honours what it advertised, rather than the schema
-        // promising one window and the call answering over another.
-        let answered = payload(&mut server, "audit_site", json!({})).await;
-        assert_eq!(
-            answered["date_range"]["days"],
-            json!(crate::audit::DEFAULT_DAYS)
-        );
-        // An explicit argument still wins over both.
-        let asked = payload(&mut server, "audit_site", json!({ "days": 90 })).await;
-        assert_eq!(asked["date_range"]["days"], json!(90));
-    }
-
-    /// Kept as a number rather than read from `audit::CHECKS`, so adding a
-    /// check has to be a deliberate edit here too: this is the figure an
-    /// assistant quotes when it says how hard the property was looked at.
-    const CHECKS_AVAILABLE: usize = 16;
-
-    #[tokio::test]
-    async fn the_audit_tool_answers_with_graded_findings() {
-        let mut server = server();
-        let answered = payload(&mut server, "audit_site", json!({})).await;
-
-        assert_eq!(answered["clean"], json!(false));
-        assert_eq!(answered["checks_available"], json!(CHECKS_AVAILABLE));
-        let findings = answered["findings"].as_array().unwrap();
-        assert!(!findings.is_empty());
-        // Each finding has to carry what it means, not only that it fired —
-        // an assistant repeating "payment_handoff" at somebody has explained
-        // nothing.
-        for finding in findings {
-            for field in ["check", "grade", "headline", "detail"] {
-                assert!(
-                    finding[field].as_str().is_some_and(|s| !s.is_empty()),
-                    "{field} missing from {finding}"
-                );
-            }
-        }
-        // Worst first, so a client that reads one reads the right one.
-        assert_eq!(findings[0]["grade"], json!("critical"));
     }
 
     #[tokio::test]

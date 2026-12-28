@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "dev.anacraft/google-analytics-ga4",
   "title": "anacraft — Google Analytics 4",
-  "description": "Ask your Google Analytics 4 property how the site is doing: traffic, pages, events, audit.",
+  "description": "Ask your Google Analytics 4 property how the site is doing: traffic, pages, events, sources.",
   "version": "0.42.0",
   "websiteUrl": "https://anacraft.dev/mcp.html",
   "repository": {
