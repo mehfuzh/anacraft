@@ -529,6 +529,11 @@
   .term-bar .live b { width: 7px; height: 7px; border-radius: 0; background: var(--jade); animation: pulse 1.8s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
   .term-scroll { overflow-x: auto; padding: 14px; }
+  /* The panel opens on the film, silent and with its captions. Picking a
+     palette puts the dashboard itself there; the Video tab goes back. */
+  .term video { display: none; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .term.film video { display: block; }
+  .term.film .term-scroll { display: none; }
   .dash {
     font-family: var(--mono); font-weight: 400;
     /* Cell backgrounds are painted as one plate underneath a second plate of
@@ -786,21 +791,23 @@
     </p>
     <div class="dash-head">
       <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-film>▶ Video</button>
         <button role="tab" aria-selected="false" data-theme="catppuccin" data-bg="#11111b"><span class="sw" style="background:#94e2d5"></span>Catppuccin</button>
         <button role="tab" aria-selected="false" data-theme="catppuccin-latte" data-bg="#e6e9f0"><span class="sw" style="background:#0969da"></span>Catppuccin Latte</button>
         <button role="tab" aria-selected="false" data-theme="github" data-bg="#010409"><span class="sw" style="background:#39c5cf"></span>GitHub</button>
-        <button role="tab" aria-selected="true" data-theme="osaka-jade" data-bg="#09100d"><span class="sw" style="background:#2dd5b7"></span>Osaka Jade</button>
+        <button role="tab" aria-selected="false" data-theme="osaka-jade" data-bg="#09100d"><span class="sw" style="background:#2dd5b7"></span>Osaka Jade</button>
         <button role="tab" aria-selected="false" data-theme="solarized-dark" data-bg="#001f27"><span class="sw" style="background:#2aa198"></span>Solarized Dark</button>
         <button role="tab" aria-selected="false" data-theme="solarized-light" data-bg="#e2dbc7"><span class="sw" style="background:#2aa198"></span>Solarized Light</button>
         <button role="tab" aria-selected="false" data-theme="tokyo-night" data-bg="#161823"><span class="sw" style="background:#7aa2f7"></span>Tokyo Night</button>
       </div>
     </div>
-    <div class="term" id="term" style="background:#09100d">
+    <div class="term film" id="term" style="background:#09100d">
       <div class="term-bar">
         <i></i><i></i><i></i>
         <span>anacraft — CONTOSO LABS (DEMO)</span>
         <span class="live"><b></b> live</span>
       </div>
+      <video controls autoplay muted loop playsinline preload="metadata" width="1920" height="1080" poster="/one-window.jpg" src="/one-window.mp4" aria-label="A 35 second tour of anacraft: the live dashboard, switching sites, getting a site's tag again and creating a new site"></video>
       <div class="term-scroll">
 <!-- capture:start -->
 <div class="plate wide"><pre class="dash" data-theme="osaka-jade"><span class="lyr bgl" aria-hidden="true"><b style="background:#09100d">                                                                                                                                    </b>
@@ -1086,7 +1093,10 @@
   (function () {
     var DEFAULT = 'osaka-jade';
     var term = document.getElementById('term');
-    var tabs = document.querySelectorAll('.tabs button');
+    var tabs = document.querySelectorAll('.tabs button[data-theme]');
+    var filmTab = document.querySelector('.tabs button[data-film]');
+    var video = term && term.querySelector('video');
+    var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     var current = DEFAULT;
     function show() {
@@ -1134,13 +1144,29 @@
       try { localStorage.setItem('palette', name); } catch (e) {}
     }
 
+    // The film or the dashboard, in the same panel. Someone who asked for less
+    // motion gets the film's still and its play button.
+    function film(on) {
+      if (!term || !filmTab || !video) { return; }
+      term.classList.toggle('film', on);
+      filmTab.setAttribute('aria-selected', on);
+      if (on) {
+        tabs.forEach(function (o) { o.setAttribute('aria-selected', false); });
+        if (!still) { video.play().catch(function () {}); }
+      } else {
+        video.pause();
+      }
+    }
+    if (still && video) { video.autoplay = false; video.pause(); }
+    if (filmTab) { filmTab.addEventListener('click', function () { film(true); }); }
+
     tabs.forEach(function (b) {
-      b.addEventListener('click', function () { apply(b.dataset.theme); });
+      b.addEventListener('click', function () { apply(b.dataset.theme); film(false); });
     });
 
     var saved = null;
     try { saved = localStorage.getItem('palette'); } catch (e) {}
-    if (saved && saved !== DEFAULT) { apply(saved); }
+    if (saved && saved !== DEFAULT) { apply(saved); film(true); }
   })();
 </script>
 </body>
