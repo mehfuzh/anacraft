@@ -24,14 +24,10 @@ import sys
 # carries the GitHub icon the top bar dropped, so it is not this component.
 PAGES = [
     "index.html",
-    "alerts.html",
-    "audit.html",
     "mcp.html",
-    "serve.html",
     "setup-ga4.html",
     "pricing.html",
     "agents.html",
-    "burn.html",
     "success.html",
     "privacy.html",
     "terms.html",

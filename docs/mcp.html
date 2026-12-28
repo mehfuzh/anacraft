@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Google Analytics MCP server — anacraft</title>
-<meta name="description" content="craft mcp serves Google Analytics 4 over the Model Context Protocol — twelve tools, one command to wire into Claude Desktop or Claude Code. Ask how the site is doing, or have it audit how the site is measured.">
+<meta name="description" content="craft mcp serves Google Analytics 4 over the Model Context Protocol — eleven tools, one command to wire into Claude Desktop or Claude Code. Ask how the site is doing and get your real numbers.">
 <link rel="canonical" href="https://anacraft.dev/mcp.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/mcp.html">
 <meta property="og:title" content="Google Analytics MCP server — anacraft">
-<meta property="og:description" content="craft mcp serves Google Analytics 4 over the Model Context Protocol — twelve tools, one command to wire into Claude Desktop or Claude Code. Ask how the site is doing, or have it audit how the site is measured.">
+<meta property="og:description" content="craft mcp serves Google Analytics 4 over the Model Context Protocol — eleven tools, one command to wire into Claude Desktop or Claude Code. Ask how the site is doing and get your real numbers.">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,7 +32,7 @@
           "name": "What is an MCP server for Google Analytics?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The Model Context Protocol is a standard way for an AI assistant to call tools. An MCP server for Google Analytics exposes the reporting API as tools the assistant can call, so it can read a property's real numbers instead of being pasted a screenshot. craft mcp is one: a single command that speaks the protocol on stdin and stdout, which the client spawns as a child process. A client that cannot spawn one \u2014 a confined snap, a Mac App Store build, a container \u2014 reaches the same tools over HTTP instead, at craft serve's /v1/mcp."
+            "text": "The Model Context Protocol is a standard way for an AI assistant to call tools. An MCP server for Google Analytics exposes the reporting API as tools the assistant can call, so it can read a property's real numbers instead of being pasted a screenshot. craft mcp is one: a single command that speaks the protocol on stdin and stdout, which the client spawns as a child process."
           }
         },
         {
@@ -48,7 +48,7 @@
           "name": "Can the assistant change anything in my Analytics account?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Eleven of the twelve tools only read. The exception is configure_site, which creates a property and web data stream for a domain the account does not measure yet and returns the tag to paste. Nothing signs in, writes credentials to disk, or changes which property the dashboard opens on \u2014 login and use stay human-only commands."
+            "text": "Ten of the eleven tools only read. The exception is configure_site, which creates a property and web data stream for a domain the account does not measure yet and returns the tag to paste. Nothing signs in, writes credentials to disk, or changes which property the dashboard opens on \u2014 login and use stay human-only commands."
           }
         },
         {
@@ -56,7 +56,7 @@
           "name": "Does it work without a Google account?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login."
+            "text": "craft mcp --demo serves synthetic data over the same eleven tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login."
           }
         },
         {
@@ -1016,8 +1016,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
     <div class="nav-links">
-      <a href="/audit.html">Audit</a>
-      <a href="/alerts.html">Alerts</a>
+      <a href="/agents.html">Agents</a>
       <a href="/mcp.html">MCP</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
@@ -1036,7 +1035,7 @@
           <b>craft mcp</b> serves your GA4 property over the
           <a href="https://modelcontextprotocol.io" style="color:var(--jade)">Model Context Protocol</a>,
           so <b>Claude</b>, ChatGPT or any MCP client answers <i>how is the site doing</i>
-          from the real numbers — without anyone reading a dashboard. Twelve tools, one
+          from the real numbers — without anyone reading a dashboard. Eleven tools, one
           command, free with a <b>craft login</b>.
         </p>
         <div class="cta">
@@ -1060,9 +1059,9 @@
         <div class="turn"><div class="who">You</div><div class="q">How did the site do this week?</div>
           <div class="call">→ site_status <span>· last 7 days</span></div>
           <div class="a">Users are <b>up 12%</b> on the week before, carried by organic search; the pricing page is the second most-visited page.</div></div>
-        <div class="turn"><div class="who">You</div><div class="q">Can I trust the conversions figure?</div>
-          <div class="call">→ audit_site <span>· last 28 days</span></div>
-          <div class="a">Not yet: <b>sign_up arrives but is not marked as a key event</b>, so conversions read zero whatever happens. Marking it fixes the count from tomorrow.</div></div>
+        <div class="turn"><div class="who">You</div><div class="q">What brought them in?</div>
+          <div class="call">→ list_traffic_sources <span>· last 7 days</span></div>
+          <div class="a"><b>google / organic</b> leads, then direct and a newsletter link.</div></div>
         <div class="turn"><div class="who">You</div><div class="q">Where are people coming from right now?</div>
           <div class="call">→ live_visitors <span>· realtime</span></div>
           <div class="a">Fourteen people on the site: <b>United States, Germany and India</b> lead.</div></div>
@@ -1112,52 +1111,19 @@
     </div>
   </section>
 
-  <section id="sandbox">
-    <div class="wrap">
-      <div class="sec-label">Sandboxed clients</div>
-      <h2>When the client cannot spawn it.</h2>
-      <div class="two">
-        <div class="prose">
-          <p>A strictly confined <b>snap</b>, a <b>Mac App Store</b> build or a <b>container</b> may not be
-          able to run <code>craft</code> at all — but all of them can open a loopback socket. So leave the
-          process outside the sandbox and give the client a URL instead of a command.</p>
-          <p>The link carries a token, one per property, that is <b>the same tomorrow</b>: an HMAC of your
-          account and the property under a secret kept at <code>0600</code> in
-          <code>~/.anacraft/mcp-http.json</code>, so a client configured today still works next week. Your
-          Google credentials never enter the sandbox. Treat the link like a password.</p>
-          <p>A client with a header field can send <code>Authorization: Bearer &lt;token&gt;</code> to the
-          bare <code>/v1/mcp</code> instead; <code>c</code> in <code>craft</code> puts the link on the clipboard.</p>
-        </div>
-        <pre class="code"><span class="d"># keep it running, no browser</span>
-<span class="k">$</span> craft serve --idle 0 --no-open
-
-<span class="d"># it prints the URL for the client</span>
-http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;
-
-<span class="d"># and, for Claude Code, the whole command</span>
-<span class="k">$</span> claude mcp add --transport http anacraft \
-    'http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;'</pre>
-      </div>
-    </div>
-  </section>
-
   <section id="tools">
     <div class="wrap">
       <div class="sec-label">Tools</div>
-      <h2>Twelve tools. Eleven only read.</h2>
+      <h2>Eleven tools. Ten only read.</h2>
       <p class="sec-sub">
         Every report tool takes an optional <code>property</code> and falls back to the saved
-        default, and carries its own <code>days</code> — seven for <i>how are we doing</i>,
-        twenty-eight for <i>is anything broken</i>.
+        default, and covers the last seven days unless the assistant asks for another
+        window.
       </p>
       <div class="tools">
         <div class="tool">
           <div class="tname">site_status</div>
           <p><b>How the site is doing</b> — every headline metric against the period before it, the daily user series, and the milestones the numbers crossed</p>
-        </div>
-        <div class="tool">
-          <div class="tname">audit_site</div>
-          <p><b>Whether those numbers can be trusted</b> — sixteen graded checks on how the property is measuring. <a href="/audit.html">What it checks &rarr;</a></p>
         </div>
         <div class="tool">
           <div class="tname">live_visitors</div>
@@ -1223,10 +1189,6 @@ http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;
         <div class="note"><h3>What it will not do</h3>
           <p>It serves <b style="color:var(--fg)">Google Analytics</b>, one property at a time. No Search Console,
           Google Ads or Meta, so it can say which channel carried a drop, not which campaign paid for it.</p></div>
-        <div class="note"><h3>A broken property is not a quiet one</h3>
-          <p>A site with nothing marked as a key event reports zero conversions truthfully.
-          <a href="/audit.html">audit_site</a> is what lets the assistant say <i>nothing here is marked as a
-          conversion</i> instead of <i>conversions fell</i>.</p></div>
       </div>
     </div>
   </section>
@@ -1237,14 +1199,14 @@ http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;
       <h2>No account needed to look first.</h2>
       <div class="two">
         <div class="prose">
-          <p><code>craft mcp --demo</code> serves synthetic data over the same twelve tools, so the wiring
+          <p><code>craft mcp --demo</code> serves synthetic data over the same eleven tools, so the wiring
           can be tested and the answers read before anything is connected.</p>
           <p>The live server is <a href="/pricing.html">free</a> with a <code>craft login</code>. Without one it
           still starts and its tools say so — the client never reports it as disconnected.</p>
           <p>Building with Claude, Lovable, Cursor or another agent? <a href="/agents.html">anacraft × Claude</a>
           hands it one prompt that adds GA4 to your site.</p>
         </div>
-        <pre class="code"><span class="d"># synthetic data over the same twelve tools</span>
+        <pre class="code"><span class="d"># synthetic data over the same eleven tools</span>
 <span class="k">$</span> craft mcp --demo
 
 <span class="d"># or install the demo straight into Claude Desktop</span>
@@ -1260,7 +1222,7 @@ http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;
       <div class="faq">
         <details>
           <summary>What is an MCP server for Google Analytics?</summary>
-          <p>The Model Context Protocol is a standard way for an AI assistant to call tools. An MCP server for Google Analytics exposes the reporting API as tools the assistant can call, so it can read a property's real numbers instead of being pasted a screenshot. craft mcp is one: a single command that speaks the protocol on stdin and stdout, which the client spawns as a child process. A client that cannot spawn one — a confined snap, a Mac App Store build, a container — reaches the same tools over HTTP instead, at craft serve's /v1/mcp.</p>
+          <p>The Model Context Protocol is a standard way for an AI assistant to call tools. An MCP server for Google Analytics exposes the reporting API as tools the assistant can call, so it can read a property's real numbers instead of being pasted a screenshot. craft mcp is one: a single command that speaks the protocol on stdin and stdout, which the client spawns as a child process.</p>
         </details>
         <details>
           <summary>How do I connect Claude to Google Analytics?</summary>
@@ -1268,11 +1230,11 @@ http://127.0.0.1:7777/v1/mcp?token=&lt;token&gt;
         </details>
         <details>
           <summary>Can the assistant change anything in my Analytics account?</summary>
-          <p>Eleven of the twelve tools only read. The exception is configure_site, which creates a property and web data stream for a domain the account does not measure yet and returns the tag to paste. Nothing signs in, writes credentials to disk, or changes which property the dashboard opens on — login and use stay human-only commands.</p>
+          <p>Ten of the eleven tools only read. The exception is configure_site, which creates a property and web data stream for a domain the account does not measure yet and returns the tag to paste. Nothing signs in, writes credentials to disk, or changes which property the dashboard opens on — login and use stay human-only commands.</p>
         </details>
         <details>
           <summary>Does it work without a Google account?</summary>
-          <p>craft mcp --demo serves synthetic data over the same twelve tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login.</p>
+          <p>craft mcp --demo serves synthetic data over the same eleven tools, so the wiring can be tested and the answers looked at before any account is connected. It needs no login.</p>
         </details>
         <details>
           <summary>What does the assistant get back?</summary>

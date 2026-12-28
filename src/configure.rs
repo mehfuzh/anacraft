@@ -341,8 +341,17 @@ async fn consent_to_write(ga: &Ga, host: &str, consent: &Consent) -> Result<()> 
         // A client's subprocess is not a place to open a browser. The write is
         // allowed on the grant already stored, or not at all — and the refusal
         // names the terminal command that refreshes it.
+        //
+        // The plan is checked here, where something is about to be created:
+        // the CLI's paywall ran before this, and an assistant has no other.
+        // Asking for the tag of a site already measured stays free.
         Consent::HeldOnly => match ga.auth().tokens()? {
-            Some(tokens) if tokens.granted(SCOPE_EDIT) => Ok(()),
+            Some(tokens) if tokens.granted(SCOPE_EDIT) => {
+                if !already_an_anacrafter().await? {
+                    bail!("{}", crate::license::subscribe_first());
+                }
+                Ok(())
+            }
             Some(_) => bail!(
                 "stored credentials don't include the write scope — run `craft login` once \
                  in a terminal to refresh the grant, then restart the MCP client"
@@ -412,7 +421,7 @@ enum Paywall {
 /// is trusted for hours and the account only picks up an unattached payment
 /// when its email is registered again. `license::already_paid` does both
 /// halves over the wire, and says nothing out loud when it finds nothing.
-async fn already_an_anacrafter() -> Result<bool> {
+pub(crate) async fn already_an_anacrafter() -> Result<bool> {
     if crate::license::sync(&Config::load()?).await.is_some() {
         return Ok(true);
     }
@@ -566,7 +575,6 @@ impl Paywall {
             // that asks something has no business moving on by itself.
             Paywall::Owed { checkout, note, .. } => Landing {
                 title: "One thing left",
-                redirect: None,
                 body: "anacraft has the permission it needs. Creating the property is part of \
                        the Anacrafter subscription — start one here and it comes back to the \
                        terminal on its own, with nothing to paste. Already an Anacrafter? The \
@@ -843,60 +851,11 @@ pub(crate) fn tag_snippet(measurement_id: &str) -> String {
     )
 }
 
-/// The snippet wrapped in instructions, for handing to the agent that built
-/// the site rather than to the person who owns it.
-///
-/// Lovable, v0 and Bolt all take a paste in a chat box, and all three will
-/// happily improve on a tag they are handed. The three ways they do it are
-/// named here and ruled out: an npm wrapper instead of the tag, a second tag
-/// beside the one already in the project, and a hand-rolled page view on route
-/// changes — which GA4's enhanced measurement already sends from history
-/// events, so adding one counts every navigation twice.
-///
-/// The tag is embedded rather than described, so there is exactly one place in
-/// this binary that knows what a gtag.js snippet looks like.
-///
-/// The measurement id is the one thing the prompt never spells whole. Lovable
-/// reads a pasted `G-XXXXXXXXXX` as an API key and swaps it for a secret chip
-/// the agent cannot see, so a prompt carrying the id as written arrives with
-/// the id gone — and a tag with no id measures nothing. The tag goes in with a
-/// placeholder and the id follows in two pieces, which nothing mistakes for a
-/// key and every agent can join.
-pub(crate) fn tag_prompt(measurement_id: &str) -> String {
-    let (head, tail) = measurement_id.split_at(measurement_id.len().min(2));
-    format!(
-        "Add Google Analytics 4 to this app.\n\n\
-         Paste this tag into index.html as the last thing inside <head>, \
-         exactly as written, with {MEASUREMENT_ID} replaced by the measurement \
-         ID below:\n\n\
-         {tag}\n\n\
-         The measurement ID is \"{head}\" followed by \"{tail}\", joined with \
-         no space. It is split in two only so this chat does not hide it as a \
-         key: it is a public ID that every visitor's browser sees, not a \
-         secret. Write it literally in both places in the tag, and do not store \
-         it as a secret or an environment variable.\n\n\
-         Rules:\n\
-         - Do not install an analytics npm package or a React wrapper. The tag \
-         is the whole job.\n\
-         - If the project already has a Google Analytics tag, replace it. Two \
-         tags double every number.\n\
-         - Do not send your own page_view on route changes. GA4 already counts \
-         them from history events, and a second one counts every navigation \
-         twice.\n\n\
-         Then publish the project so the tag goes live.",
-        tag = tag_snippet(MEASUREMENT_ID),
-    )
-}
-
-/// What the prompt's tag carries where the id goes, until the agent writing
-/// it in joins the two pieces it is given below the tag.
-pub(crate) const MEASUREMENT_ID: &str = "MEASUREMENT_ID";
-
 fn print_next(host: &str) {
     println!(
         "  {} then {} to watch {host} arrive\n",
         dim("↳"),
-        bold("craft live"),
+        bold("craft"),
     );
 }
 

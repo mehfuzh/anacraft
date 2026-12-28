@@ -1,50 +1,36 @@
 //! anacraft — Google Analytics 4 in your terminal, wearing a texture pack.
 
 mod achievements;
-mod audit;
 mod auth;
 mod avatar;
-mod burn;
-mod cmo;
 mod config;
 mod configure;
 mod ga;
-mod home;
 mod license;
 mod mcp;
 mod render;
-mod report;
-mod serve;
-mod slack;
+mod sites;
 mod theme;
 mod ui;
-mod watch;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
 use config::Config;
-use ga::{DateRange, Ga, ReportRequest};
+use ga::Ga;
 use render::{bold, dim, paint, panel_bottom, panel_top};
-use report::{Format, Overview};
-use theme::{ore, OVERVIEW};
-
-const DEFAULT_DAYS: u32 = 7;
-const DEFAULT_LIMIT: i32 = 10;
-const TOP_PAGES: &str = "TOP PAGES";
-const TOP_PORTALS: &str = "TOP PORTALS";
-const TOP_REALMS: &str = "TOP REALMS";
+use theme::ore;
 
 #[derive(Parser)]
 #[command(
     name = "craft",
     version,
-    about = "Google Analytics in your terminal — set it up, audit it, read it",
+    about = "Google Analytics in your terminal — create, switch and monitor your sites",
     long_about = None,
-    after_help = "Run `craft` with no command to open the CMO view: it signs you in, \
-                  picks or sets up the site, and shows Claude's audit of what is \
-                  missing and what to do, beside what moved. `craft dash` is the \
-                  live dashboard."
+    after_help = "Run `craft` with no command to open the live dashboard.\n\
+                  Press s there to switch sites and n to create one. With no \
+                  property saved it runs on synthetic data, so it works before \
+                  you sign in."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -118,48 +104,14 @@ enum Command {
         #[arg(long, default_value = "USD")]
         currency: String,
     },
-    /// Headline metrics for the period, with deltas and achievements.
-    Overview {
-        /// Days to look back, ending yesterday.
-        #[arg(long, short, default_value_t = DEFAULT_DAYS)]
-        days: u32,
-        /// How to render: panels for a terminal, json for a script, slack for
-        /// a webhook.
-        #[arg(long, short, value_enum, default_value = "panels")]
-        format: Format,
-    },
-    /// Most-visited pages.
-    Pages {
-        #[arg(long, short, default_value_t = DEFAULT_DAYS)]
-        days: u32,
-        #[arg(long, short, default_value_t = DEFAULT_LIMIT)]
-        limit: i32,
-    },
-    /// Where traffic arrives from.
-    Portals {
-        #[arg(long, short, default_value_t = DEFAULT_DAYS)]
-        days: u32,
-        #[arg(long, short, default_value_t = DEFAULT_LIMIT)]
-        limit: i32,
-    },
-    /// Traffic by country.
-    Realms {
-        #[arg(long, short, default_value_t = DEFAULT_DAYS)]
-        days: u32,
-        #[arg(long, short, default_value_t = DEFAULT_LIMIT)]
-        limit: i32,
-    },
-    /// Who is on the site right now.
-    Live,
-    /// The CMO view on sample data: the score, what moved and the fixes, with
-    /// no Google account. Piped, it prints a summary of the sample numbers.
+    /// The dashboard on synthetic data. Same as `craft dash --demo`.
     Demo,
     /// List the palettes, or save one as the default.
     Theme {
         /// Palette name. Omit to list what is available.
         name: Option<String>,
     },
-    /// Full-screen live dashboard of the numbers.
+    /// Full-screen live dashboard. Runs when no command is given.
     Dash {
         /// Days to look back. Defaults to the property's setting, else 7.
         #[arg(long, short)]
@@ -174,100 +126,11 @@ enum Command {
         #[arg(long)]
         demo: bool,
     },
-    /// Check how the property is measuring, and report what is broken.
-    ///
-    /// The other commands answer "what happened". This one answers the
-    /// question before it: is this property measuring the site at all, and is
-    /// what it measured worth trusting. Sixteen checks over four weeks —
-    /// whether anything is marked as a key event and whether those events ever
-    /// fire, whether outcomes are arriving unmarked, whether the stream is
-    /// measuring what it was told to and recording what it measures, whether
-    /// purchases carry their revenue, whether page views are being counted
-    /// twice, whether the site or a payment page is referring itself, whether
-    /// an event stopped firing between releases, whether the tag is firing on
-    /// a development machine.
-    ///
-    /// Read-only unless `--fix` is passed, and then only for the settings it
-    /// printed first. Exits 2 when it finds something it did not fix, so a
-    /// script can tell.
-    Audit {
-        /// Days to look back, ending yesterday. The previous window of the
-        /// same length is what "stopped firing" is measured against.
-        #[arg(long, short, default_value_t = audit::DEFAULT_DAYS)]
-        days: u32,
-        /// How to render: panels for a person, json for a script, slack for a
-        /// webhook payload.
-        #[arg(long, short, value_enum, default_value = "panels")]
-        format: Format,
-        /// Apply the fixes the report offers. Only ever configuration the
-        /// property already implies — marking outcomes that are arriving,
-        /// turning on measurement the tag already supports — and every one of
-        /// them is printed before it is made and undone from the GA4 console.
-        /// Needs Editor on the property.
-        #[arg(long)]
-        fix: bool,
-        /// Audit synthetic data — no Google account, no subscription.
-        #[arg(long)]
-        demo: bool,
-        /// Skip the CMO audit: only the measurement checks, no credits spent.
-        /// It runs by default when the report is for a person at a terminal.
-        #[arg(long, conflicts_with = "ai")]
-        no_ai: bool,
-        /// Run the CMO audit even when the output is json, for a script.
-        #[arg(long)]
-        ai: bool,
-        /// Show this month's CMO audit credits and spend none.
-        #[arg(long, conflicts_with_all = ["demo", "fix"])]
-        credits: bool,
-    },
-    /// Check the numbers against their own recent normal, and report what moved.
-    ///
-    /// Compares the most recent complete day against the mean of the days
-    /// before it. Needs no configuration to be useful — a site's own history
-    /// is the threshold — and takes per-metric percentages under
-    /// `[property.watch]` for anything that should be tighter or quieter.
-    /// Exits 2 when something fired, so a script can tell.
-    Watch {
-        /// Days of history the baseline averages over.
-        #[arg(long)]
-        baseline: Option<u32>,
-        /// Keep checking every N seconds instead of checking once and exiting.
-        #[arg(long, value_name = "SECONDS")]
-        every: Option<u64>,
-        /// POST the alert to a Slack incoming webhook. Also read from
-        /// ANACRAFT_WEBHOOK, and deliberately not from config.toml — that
-        /// file is meant to be safe to commit, and this URL is not.
-        #[arg(long)]
-        webhook: Option<String>,
-        /// How to render: panels for a person, json for a script, slack for a
-        /// webhook payload.
-        #[arg(long, short, value_enum, default_value = "panels")]
-        format: Format,
-        /// Alert on synthetic data — no Google account, no subscription.
-        #[arg(long)]
-        demo: bool,
-    },
-    /// Install anacraft into a Slack workspace, so alerts have somewhere to go.
-    ///
-    /// With no flag it says where alerts currently go. `--install` opens
-    /// Slack's own install screen, where the workspace and channel are picked,
-    /// and saves the webhook it hands back to `~/.anacraft/slack.json` —
-    /// `craft watch` then needs no `--webhook` at all.
-    Slack {
-        /// Run the install: opens the browser, then saves what Slack returns.
-        #[arg(long)]
-        install: bool,
-        /// Forget the saved webhook. The app stays installed in Slack.
-        #[arg(long, conflicts_with = "install")]
-        uninstall: bool,
-        /// Post one message, to check the install before an alert needs it.
-        #[arg(long, conflicts_with_all = ["install", "uninstall"])]
-        test: bool,
-    },
     /// Serve the dashboard's numbers to an AI assistant over MCP.
     ///
     /// Speaks the Model Context Protocol on stdin/stdout, so an MCP client
-    /// spawns it as a child process. Read-only, and part of the subscription.
+    /// spawns it as a child process. Free; only its
+    /// `configure_site` tool, which creates properties, needs the subscription.
     Mcp {
         /// Serve synthetic data — no Google account, no subscription.
         #[arg(long)]
@@ -281,29 +144,6 @@ enum Command {
         #[arg(long, conflicts_with = "install")]
         uninstall: bool,
     },
-    /// Run the register-a-tag flow as an API on this machine.
-    ///
-    /// Opens a page in your browser: sign in with Google, pick or create a
-    /// property, copy the tag. Every endpoint the page uses is documented at
-    /// https://anacraft.dev/serve.html, so a script can do the same.
-    Serve {
-        /// Port to listen on. The OS picks one by default.
-        #[arg(long, default_value_t = 0)]
-        port: u16,
-        /// Print the URL instead of opening a browser.
-        #[arg(long)]
-        no_open: bool,
-        /// Use this bearer token instead of minting one.
-        #[arg(long)]
-        token: Option<String>,
-        /// Stop after this many idle minutes. 0 runs until Ctrl-C.
-        #[arg(long, default_value_t = 60)]
-        idle: u64,
-        /// Answer everything synthetically — no Google account, no
-        /// subscription, and nothing created in any Analytics account.
-        #[arg(long)]
-        demo: bool,
-    },
     /// Start an Anacraft subscription, or pick up the one you have.
     ///
     /// Opens Stripe, waits for the payment to clear, and writes the plan into
@@ -315,32 +155,9 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
-    /// Mint the badge for your own site — how many other sites link to it.
-    ///
-    /// Counts distinct referring domains over the last thirty days and prints
-    /// the HTML to paste. Run once: the number is served rather than baked in,
-    /// and the dashboard, `craft watch` and the MCP server recount and
-    /// republish it as they run, so the badge on the page keeps up without
-    /// this command being run again. Free, and deliberately: a badge exists to
-    /// be seen by people who have never heard of anacraft.
-    Burn {
-        /// Which palette to render it in. Keeps the badge's own by default.
-        #[arg(long)]
-        theme: Option<String>,
-        /// The words beside the number. Default: "sites link here".
-        #[arg(long)]
-        label: Option<String>,
-    },
     /// Print the site's dashboard captures as HTML. Used by `make capture`.
     #[command(hide = true)]
-    Capture {
-        /// The CMO audit screen on its demo data, for the audit page.
-        #[arg(long)]
-        audit: bool,
-        /// The CMO view bare `craft` opens, for the home page.
-        #[arg(long, conflicts_with = "audit")]
-        home: bool,
-    },
+    Capture,
 }
 
 #[tokio::main]
@@ -380,61 +197,19 @@ async fn run() -> Result<()> {
         }
     }
 
-    // Bare `craft` is the CMO home: sign-in, the site, Claude's audit and
-    // what moved, on one screen. The dashboard is `craft dash`.
-    let Some(command) = cli.command else {
-        return home::run(cli.property.as_deref()).await;
-    };
-    match command {
-        Command::Demo => {
-            if cmo::interactive() {
-                home::run_demo().await
-            } else {
-                cmd_demo()
-            }
-        }
-        Command::Capture { audit, home } => {
-            print!(
-                "{}",
-                if audit || home {
-                    cmo::capture(home)?
-                } else {
-                    ui::capture()?
-                }
-            );
+    match cli.command.unwrap_or(Command::Dash {
+        days: None,
+        refresh: None,
+        live_refresh: None,
+        demo: cfg.active_property().is_none(),
+    }) {
+        Command::Demo => ui::run_demo(7, 5, ui::LIVE_EVERY).await,
+        Command::Capture => {
+            print!("{}", ui::capture()?);
             Ok(())
         }
         Command::Theme { name } => cmd_theme(name.as_deref()),
-        Command::Burn { theme, label } => {
-            // `--theme` is also a global, so a name typed after `burn` can
-            // land in either field. Both mean the same thing here — restyle
-            // the badge — and reading only one of them would make the flag
-            // work or not depending on where clap put it.
-            burn::run(
-                &cfg.resolve_property(cli.property.as_deref())?,
-                theme.or_else(|| cli.theme.clone()),
-                label,
-            )
-            .await
-        }
         Command::Subscribe { check } => cmd_subscribe(check).await,
-        Command::Serve {
-            port,
-            no_open,
-            token,
-            idle,
-            demo,
-        } => {
-            serve::run(serve::Options {
-                port,
-                open: !no_open,
-                token,
-                idle,
-                demo,
-                property: cli.property.clone(),
-            })
-            .await
-        }
         Command::Mcp {
             demo,
             install,
@@ -446,81 +221,6 @@ async fn run() -> Result<()> {
                 mcp::install_all(demo)
             } else {
                 mcp::serve(demo, cli.property.as_deref()).await
-            }
-        }
-        Command::Audit {
-            days,
-            format,
-            fix,
-            demo,
-            no_ai,
-            ai,
-            credits,
-        } => {
-            audit::run(
-                &cfg,
-                cli.property.as_deref(),
-                audit::Options {
-                    days,
-                    format,
-                    demo,
-                    fix,
-                    credits,
-                    ai: if no_ai {
-                        Some(false)
-                    } else if ai {
-                        Some(true)
-                    } else {
-                        None
-                    },
-                },
-            )
-            .await
-        }
-        Command::Watch {
-            baseline,
-            every,
-            webhook,
-            format,
-            demo,
-        } => {
-            // The flag wins, then the environment, then whatever
-            // `craft slack --install` saved. Never the config file: a URL that
-            // posts into somebody's Slack does not belong in a file the README
-            // calls safe to commit to a dotfile repo.
-            let webhook = webhook
-                .or_else(|| {
-                    std::env::var("ANACRAFT_WEBHOOK")
-                        .ok()
-                        .filter(|url| !url.trim().is_empty())
-                })
-                .or_else(|| slack::Install::load().map(|saved| saved.webhook_url));
-            watch::run(
-                &cfg,
-                cli.property.as_deref(),
-                watch::Options {
-                    baseline,
-                    every,
-                    webhook,
-                    format,
-                    demo,
-                },
-            )
-            .await
-        }
-        Command::Slack {
-            install,
-            uninstall,
-            test,
-        } => {
-            if install {
-                slack::install().await
-            } else if uninstall {
-                slack::uninstall()
-            } else if test {
-                slack::test().await
-            } else {
-                slack::status()
             }
         }
         Command::Login => cmd_login().await,
@@ -544,54 +244,6 @@ async fn run() -> Result<()> {
             )
             .await
         }
-        Command::Overview { days, format } => {
-            cmd_overview(
-                &cfg.resolve_property(cli.property.as_deref())?,
-                days,
-                format,
-            )
-            .await
-        }
-        Command::Pages { days, limit } => {
-            let property = cfg.resolve_property(cli.property.as_deref())?;
-            cmd_ranked(
-                &property,
-                days,
-                limit,
-                "pagePath",
-                "screenPageViews",
-                "views",
-                TOP_PAGES,
-            )
-            .await
-        }
-        Command::Portals { days, limit } => {
-            let property = cfg.resolve_property(cli.property.as_deref())?;
-            cmd_ranked(
-                &property,
-                days,
-                limit,
-                "sessionSourceMedium",
-                "sessions",
-                "sessions",
-                TOP_PORTALS,
-            )
-            .await
-        }
-        Command::Realms { days, limit } => {
-            let property = cfg.resolve_property(cli.property.as_deref())?;
-            cmd_ranked(
-                &property,
-                days,
-                limit,
-                "country",
-                "totalUsers",
-                "users",
-                TOP_REALMS,
-            )
-            .await
-        }
-        Command::Live => cmd_live(&cfg.resolve_property(cli.property.as_deref())?).await,
         Command::Dash {
             days,
             refresh,
@@ -630,11 +282,6 @@ async fn run() -> Result<()> {
                     .or_else(|| saved.and_then(|p| p.live_refresh))
                     .unwrap_or(ui::LIVE_EVERY),
             };
-            // The badge, if this machine minted one for the property being
-            // opened: recounted and republished from here for as long as the
-            // dashboard is up. Spawned, silent and skipped when there is no
-            // badge — see `burn::keep_current`.
-            burn::keep_current(&property);
             ui::run(&cfg, &property, settings).await
         }
     }
@@ -942,19 +589,10 @@ pub(crate) async fn wait_for_payment(
     let deadline = std::time::Instant::now() + CHECKOUT_TIMEOUT;
     let mut frame = 0usize;
     loop {
-        if let Ok(status) = license::fetch(account, Some(token)).await {
-            if status.is_active() {
-                clear_line();
-                license::Record {
-                    token: Some(token.to_string()),
-                    user_id: account.map(|a| a.sub.clone()),
-                    status: status.clone(),
-                    checked: Some(chrono::Utc::now()),
-                }
-                .save()?;
-                activated(&status)?;
-                return Ok(true);
-            }
+        if let Some(status) = payment(account, token).await? {
+            clear_line();
+            activated(&status)?;
+            return Ok(true);
         }
 
         let left = deadline.saturating_duration_since(std::time::Instant::now());
@@ -972,6 +610,28 @@ pub(crate) async fn wait_for_payment(
         frame += 1;
         tokio::time::sleep(CHECKOUT_POLL).await;
     }
+}
+
+/// Ask once whether the payment for `token` landed, and record it if it did.
+/// A lookup that fails counts as "not yet": the caller asks again.
+pub(crate) async fn payment(
+    account: Option<&auth::Account>,
+    token: &str,
+) -> Result<Option<license::Status>> {
+    let Ok(status) = license::fetch(account, Some(token)).await else {
+        return Ok(None);
+    };
+    if !status.is_active() {
+        return Ok(None);
+    }
+    license::Record {
+        token: Some(token.to_string()),
+        user_id: account.map(|a| a.sub.clone()),
+        status: status.clone(),
+        checked: Some(chrono::Utc::now()),
+    }
+    .save()?;
+    Ok(Some(status))
 }
 
 /// One frame of the same spinner the dashboard uses, redrawn in place.
@@ -1017,39 +677,41 @@ fn activated(status: &license::Status) -> Result<()> {
     println!(
         "  {}\n",
         dim(
-            "craft configure and craft audit are unlocked — and the dashboard \
-             wears a gold star"
+            "creating sites is unlocked — press n in the dashboard, or run \
+             craft configure"
         )
     );
     Ok(())
 }
 
+/// Sign in and register the account, so a subscription can be found from any
+/// machine and a payment that arrived with nobody attached gets picked up.
+/// Says whether there is one. The registration is best-effort: a lookup that
+/// is down does not make the login any less valid.
+pub(crate) async fn sign_in() -> Result<bool> {
+    auth::Auth::new(reqwest::Client::new())?.login().await?;
+    let Some(account) = auth::Auth::account()? else {
+        return Ok(false);
+    };
+    let _ = license::link(&account).await;
+    Ok(license::sync(&Config::load()?).await.is_some())
+}
+
 async fn cmd_login() -> Result<()> {
-    let http = reqwest::Client::new();
-    let auth = auth::Auth::new(http)?;
-    auth.login().await?;
-
+    let subscribed = sign_in().await?;
     println!("  {} logged in.\n", paint("✓", ore::emerald()));
-
-    // Register the account, so a subscription can be found from any machine —
-    // and so a payment that arrived with nobody attached gets picked up here.
-    // Best-effort: a lookup that is down does not make this login any less
-    // valid, and the next dashboard launch tries again.
-    if let Some(account) = auth::Auth::account()? {
-        let _ = license::link(&account).await;
-        if license::sync(&Config::load()?).await.is_some() {
-            println!(
-                "  {} {}\n",
-                paint(theme::glyph::STAR, ore::gold()),
-                dim("subscription found on this account"),
-            );
-        }
+    if subscribed {
+        println!(
+            "  {} {}\n",
+            paint(theme::glyph::STAR, ore::gold()),
+            dim("subscription found on this account"),
+        );
     }
 
     // A fresh login with no property selected is a dead end; nudge onward.
     let cfg = Config::load()?;
     if cfg.active_property().is_none() {
-        println!("  next: {} to pick a property\n", bold("craft props"));
+        println!("  next: run {} and press s to pick a site\n", bold("craft"));
     }
     Ok(())
 }
@@ -1177,240 +839,5 @@ fn cmd_theme(name: Option<&str>) -> Result<()> {
     }
     println!("\n  set one with {}\n", bold("craft theme <name>"));
     println!("{}\n", panel_bottom());
-    Ok(())
-}
-
-// ---------------------------------------------------------------- reports ---
-
-async fn cmd_overview(property: &str, days: u32, format: Format) -> Result<()> {
-    let client = Ga::new()?;
-    let metrics: Vec<&str> = OVERVIEW.iter().map(|m| m.api).collect();
-
-    let current = client
-        .report(
-            property,
-            ReportRequest::new(&metrics).range(DateRange::last_days(days)),
-        )
-        .await?;
-
-    let previous = client
-        .report(
-            property,
-            ReportRequest::new(&metrics).range(DateRange::previous_days(days)),
-        )
-        .await?;
-
-    let trend = client
-        .report(
-            property,
-            ReportRequest::new(&["totalUsers"])
-                .by(&["date"])
-                .range(DateRange::last_days(days)),
-        )
-        .await?;
-
-    // GA returns date rows unordered; the sparkline needs them chronological,
-    // and the JSON window is read off the first and last of them.
-    let mut rows = trend.rows.clone();
-    rows.sort_by(|a, b| a.dimension(0).cmp(b.dimension(0)));
-    let daily: Vec<(String, f64)> = rows
-        .iter()
-        .map(|row| (row.dimension(0).to_string(), row.metric(0)))
-        .collect();
-    let series: Vec<f64> = daily.iter().map(|(_, users)| *users).collect();
-
-    let empty = current.rows.is_empty() && current.totals.is_empty();
-    let cfg = Config::load()?;
-    let title = cfg
-        .find(property)
-        .map(|p| p.display())
-        .unwrap_or_else(|| format!("property {property}"));
-
-    let totals: Vec<f64> = (0..OVERVIEW.len()).map(|i| current.total(i)).collect();
-    let prior: Vec<f64> = (0..OVERVIEW.len()).map(|i| previous.total(i)).collect();
-
-    match format {
-        Format::Panels => print_overview(&title, days, &totals, &prior, &series, empty),
-        // One object on one line, so a shell pipes it straight into curl or jq
-        // with nothing to strip first. Both of these print the numbers and
-        // nothing else: a progress line or a hint on stdout would be a parse
-        // error at the other end of the pipe.
-        machine => {
-            let overview = Overview {
-                property,
-                title: &title,
-                days,
-                totals: &totals,
-                prior: &prior,
-                daily: &daily,
-                empty,
-            };
-            let payload = match machine {
-                Format::Slack => report::slack(&overview),
-                _ => report::json(&overview),
-            };
-            println!("{payload}");
-        }
-    }
-    Ok(())
-}
-
-/// Shared by `overview` and `demo` so both render through one code path.
-fn print_overview(
-    title: &str,
-    days: u32,
-    current: &[f64],
-    previous: &[f64],
-    series: &[f64],
-    empty: bool,
-) {
-    println!(
-        "\n{}\n",
-        panel_top(&format!("{} · last {days} days", title.to_uppercase()))
-    );
-
-    if empty {
-        println!("  {}\n", dim("no data in this window."));
-        println!("{}\n", panel_bottom());
-        return;
-    }
-
-    for (i, metric) in OVERVIEW.iter().enumerate() {
-        let now = current.get(i).copied().unwrap_or(0.0);
-        let before = previous.get(i).copied().unwrap_or(0.0);
-        print!("{}", render::metric_block(metric, now, before));
-    }
-
-    if series.len() > 1 {
-        println!(
-            "  {}  {}\n",
-            dim("daily villagers"),
-            render::sparkline(series, ore::grass())
-        );
-    }
-
-    let snap = achievements::Snapshot {
-        users: current[0],
-        prev_users: previous[0],
-        sessions: current[1],
-        views: current[2],
-        conversions: current[3],
-        prev_conversions: previous[3],
-        bounce_rate: current[4],
-        prev_bounce_rate: previous[4],
-        avg_duration: current[5],
-        daily_users: series.to_vec(),
-    };
-
-    for achievement in achievements::unlocked(&snap).iter().take(3) {
-        print!("{}", render::toast(achievement.title, &achievement.detail));
-    }
-
-    println!("\n{}\n", panel_bottom());
-}
-
-/// Synthetic numbers shaped like a small site having a good week, so the theme
-/// can be evaluated (and screenshotted) before anyone connects an account.
-fn cmd_demo() -> Result<()> {
-    let series = vec![1402.0, 1288.0, 1531.0, 1495.0, 1760.0, 1834.0, 1971.0];
-    let current = vec![12_481.0, 18_203.0, 41_776.0, 312.0, 0.412, 214.0];
-    let previous = vec![11_450.0, 17_004.0, 39_210.0, 258.0, 0.478, 191.0];
-
-    print_overview(
-        "Contoso Labs (demo)",
-        7,
-        &current,
-        &previous,
-        &series,
-        false,
-    );
-
-    println!(
-        "  {}\n",
-        dim("synthetic data — run `craft login` to connect a real property")
-    );
-    Ok(())
-}
-
-/// Shared implementation for pages / portals / realms — same shape, different
-/// dimension and metric.
-async fn cmd_ranked(
-    property: &str,
-    days: u32,
-    limit: i32,
-    dimension: &str,
-    metric: &str,
-    unit: &str,
-    title: &str,
-) -> Result<()> {
-    let client = Ga::new()?;
-    let report = client
-        .report(
-            property,
-            ReportRequest::new(&[metric])
-                .by(&[dimension])
-                .range(DateRange::last_days(days))
-                .top(metric, limit),
-        )
-        .await?;
-
-    println!("\n{}\n", panel_top(&format!("{title} · last {days} days")));
-
-    if report.is_empty() {
-        println!("  {}\n", dim("no data in this window."));
-        println!("{}\n", panel_bottom());
-        return Ok(());
-    }
-
-    println!(
-        "  {}\n",
-        dim(&format!(
-            "{} ranked by {}",
-            theme::dimension_label(dimension),
-            unit
-        ))
-    );
-
-    let rows: Vec<(String, f64)> = report
-        .rows
-        .iter()
-        .map(|r| (r.dimension(0).to_string(), r.metric(0)))
-        .collect();
-
-    print!("{}", render::ranked_table(&rows, unit, 26));
-    println!("\n{}\n", panel_bottom());
-    Ok(())
-}
-
-async fn cmd_live(property: &str) -> Result<()> {
-    let client = Ga::new()?;
-    let report = client
-        .realtime(
-            property,
-            ReportRequest::new(&["activeUsers"])
-                .by(&["country"])
-                .top("activeUsers", 10),
-        )
-        .await?;
-
-    let total: f64 = report.rows.iter().map(|r| r.metric(0)).sum();
-
-    println!("\n{}\n", panel_top("RIGHT NOW"));
-    println!(
-        "  {} {}\n",
-        bold(&paint(&render::commas(total), ore::xp())),
-        dim("players online (last 30 min)"),
-    );
-
-    if !report.is_empty() {
-        let rows: Vec<(String, f64)> = report
-            .rows
-            .iter()
-            .map(|r| (r.dimension(0).to_string(), r.metric(0)))
-            .collect();
-        print!("{}", render::ranked_table(&rows, "online", 26));
-    }
-
-    println!("\n{}\n", panel_bottom());
     Ok(())
 }

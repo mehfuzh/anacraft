@@ -726,7 +726,7 @@ function connect(where, id, query) {
 
   show('out', 'wire an AI tool to this property',
     h('h2', {}, 'Wire an AI tool to this property'),
-    h('p', {}, `${reads} An assistant gets the twelve tools `, h('code', {}, 'craft mcp'),
+    h('p', {}, `${reads} An assistant gets the eleven tools `, h('code', {}, 'craft mcp'),
       ' serves, run on your own machine: your Google sign-in stays there, and the numbers go from ' +
       'Google to the assistant without passing anybody else.'),
     h('p', {}, 'For ', h('b', {}, 'Claude Desktop'), ', in a terminal:'),
@@ -754,8 +754,8 @@ function unlock(where) {
   if (where.paid) return location.replace('#/');
   show('pay', 'unlock the tag',
     h('h2', {}, 'Unlock the tag'),
-    h('p', {}, 'The API is part of Anacrafter — the same plan craft mcp, craft audit and craft watch ' +
-      'are on, so one subscription covers the tag and the assistant that reads the numbers afterwards.'),
+    h('p', {}, 'The API is part of Anacrafter — the plan that ' +
+      'creates sites from the terminal too.'),
     h('div', { class: 'price' }, h('span', { class: 'fig' }, PLAN.monthly),
       h('span', { class: 'per' }, 'per month · cancel any time')),
     h('button', {

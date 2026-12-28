@@ -45,13 +45,15 @@ Clippy is set to deny warnings, so a lint is a build failure, not a suggestion.
 
 | File | What lives there |
 |------|------------------|
-| `src/main.rs` | CLI surface — subcommands, global flags, one-shot reports |
+| `src/main.rs` | CLI surface — subcommands, global flags, sign-in and checkout |
 | `src/ui.rs` | The dashboard: layout, panels, animation, demo data |
+| `src/sites.rs` | The dashboard's site screens: switch, sign in, create |
+| `src/configure.rs` | Creating and deleting a GA4 property |
 | `src/ga.rs` | GA4 Data API client and the report request shapes |
 | `src/mcp.rs` | `craft mcp` — the MCP server, its tools, and its synthetic answers |
 | `src/auth.rs` | OAuth sign-in — the loopback redirect listener and token refresh |
 | `src/theme.rs` | Palettes, the ore vocabulary, glyphs, metric definitions |
-| `src/render.rs` | Shared drawing helpers — bars, deltas, sparklines |
+| `src/render.rs` | Shared text helpers — numbers, panels, color |
 | `src/achievements.rs` | The milestone rules behind the toasts |
 | `src/config.rs` | `~/.anacraft/config.json` and `token.json` |
 | `docs/` | The anacraft.dev site, served by GitHub Pages |

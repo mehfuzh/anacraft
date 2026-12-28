@@ -37,6 +37,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use crate::config::{Config, Property};
 use crate::ga::{DateRange, Ga, ReportRequest};
 use crate::render::{commas, value};
+use crate::sites::{self, Start};
 use crate::theme::{self, glyph, ore, OVERVIEW};
 
 /// Frame budget. 20fps is plenty for block glyphs and leaves the CPU idle.
@@ -408,39 +409,26 @@ struct Forget {
 
 /// What `c` copied, and for which property.
 ///
-/// The strings are on the overlay as well as on the clipboard, because OSC 52
+/// The command is on the overlay as well as on the clipboard, because OSC 52
 /// is a request a terminal is free to ignore and it never says which it did.
-/// A line somebody can select with the mouse is the fallback that always
-/// works.
+/// A line somebody can select with the mouse always works.
 struct Wired {
     property: String,
-    /// Endpoint and token in one string — what goes on the clipboard, because
-    /// a URL field is all most of these clients have.
-    link: String,
     command: String,
-    /// Set when there was no connector to work out — no home directory to
-    /// keep the secret in, most likely.
-    trouble: Option<String>,
 }
 
 impl Wired {
-    /// Work out the connector for a property and ask the terminal to take it.
+    /// The command that points an MCP client at this property.
     fn copy(property: &Property) -> Wired {
-        let mut wired = Wired {
+        let command = format!(
+            "claude mcp add anacraft -- craft mcp --property {}",
+            property.id
+        );
+        to_clipboard(&command);
+        Wired {
             property: property.display(),
-            link: String::new(),
-            command: String::new(),
-            trouble: None,
-        };
-        match crate::serve::connector(&property.id) {
-            Ok(wire) => {
-                to_clipboard(&wire.link);
-                wired.link = wire.link;
-                wired.command = wire.command;
-            }
-            Err(err) => wired.trouble = Some(err.to_string()),
+            command,
         }
-        wired
     }
 }
 
@@ -745,6 +733,18 @@ impl Dash {
             row.flash = None;
         }
         dash
+    }
+
+    /// Put on the signed-in account's face, plan and number.
+    ///
+    /// Read here rather than per frame: none of them moves while somebody is
+    /// looking at the dashboard, short of subscribing from it.
+    fn wear(&mut self, cfg: &Config) {
+        self.supporter = cfg.supporter;
+        self.tier = cfg.tier();
+        self.avatar = Avatar::for_account();
+        self.supporter_line = crate::license::supporter_line();
+        self.founder = crate::license::Record::load().status.founder;
     }
 
     /// Re-point the dashboard at another property. The numbers on screen
@@ -1478,8 +1478,7 @@ pub async fn run(cfg: &Config, property: &str, settings: Settings) -> Result<()>
         settings,
         rotation,
         index,
-        cfg.supporter,
-        cfg.tier(),
+        Some(cfg),
     )
     .await
 }
@@ -1506,7 +1505,6 @@ pub async fn run_demo(days: u32, refresh: u64, live_refresh: u64) -> Result<()> 
         },
         Vec::new(),
         0,
-        false,
         None,
     )
     .await
@@ -1522,8 +1520,7 @@ async fn drive(
     settings: Settings,
     rotation: Vec<Property>,
     index: usize,
-    supporter: bool,
-    tier: Option<crate::license::Tier>,
+    account: Option<&Config>,
 ) -> Result<()> {
     let opening = match rotation.get(index) {
         Some(property) => settings.for_property(property),
@@ -1539,17 +1536,11 @@ async fn drive(
         Duration::from_secs(opening.refresh.max(5)),
         Duration::from_secs(opening.live_refresh.max(LIVE_FLOOR)),
     );
-    dash.supporter = supporter;
-    dash.tier = tier;
     dash.demo = matches!(source, Source::Demo(_));
     // The demo keeps the fixed face even on a machine that is signed in: it is
     // what the site's captures show, and it is not this account's to hand out.
-    if !dash.demo {
-        dash.avatar = Avatar::for_account();
-        dash.supporter_line = crate::license::supporter_line();
-        // Read once, here, rather than per frame: it is a number that is
-        // assigned once and never moves while somebody is looking at it.
-        dash.founder = crate::license::Record::load().status.founder;
+    if let Some(cfg) = account {
+        dash.wear(cfg);
     }
 
     let mut terminal = ratatui::init();
@@ -1664,7 +1655,7 @@ async fn event_loop(
     mut index: usize,
     settings: Settings,
 ) -> Result<Option<String>> {
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (mut tx, mut rx) = mpsc::unbounded_channel();
     let mut last_live = Instant::now();
     let mut last_frame = Instant::now();
     let mut last_trace = Instant::now();
@@ -1762,6 +1753,9 @@ async fn event_loop(
                                 return Ok(None);
                             }
                             index %= rotation.len();
+                            // A fresh channel: an answer still on its way is
+                            // about the site being left.
+                            (tx, rx) = mpsc::unbounded_channel();
                             show(
                                 source,
                                 dash,
@@ -1856,43 +1850,13 @@ async fn event_loop(
                         // request. Gated to the demo: on real data the flag
                         // answers to the subscription lookup, and a key that
                         // granted it would make the box meaningless.
-                        KeyCode::Char('s') if dash.demo => {
+                        KeyCode::Char('S') if dash.demo => {
                             dash.supporter = !dash.supporter;
                             dash.tier = if dash.supporter {
                                 Some(crate::license::Tier::Basic)
                             } else {
                                 None
                             };
-                        }
-                        // The CMO audit of the property on screen, on this
-                        // terminal; its `q` comes back here. The dashboard's
-                        // palette is put back, since the audit shows each site
-                        // in that site's own.
-                        KeyCode::Char('a') => {
-                            let palette = theme::palette().name;
-                            let ga = match &*source {
-                                Source::Api { client, .. } => Some(client.clone()),
-                                Source::Demo(_) => None,
-                            };
-                            let id = rotation
-                                .get(index)
-                                .map(|p| p.id.clone())
-                                .unwrap_or_default();
-                            let shown = crate::audit::from_dashboard(
-                                terminal,
-                                ga.as_deref(),
-                                &id,
-                                dash.days,
-                                dash.tier.is_some(),
-                            )
-                            .await;
-                            theme::select(palette);
-                            match shown {
-                                Ok(Some(why)) => dash.error = Some(why),
-                                Err(e) => dash.error = Some(format!("CMO audit: {e}")),
-                                Ok(None) => {}
-                            }
-                            terminal.clear()?;
                         }
                         // Nothing to announce: every color on screen changes,
                         // which is the feedback.
@@ -1902,6 +1866,44 @@ async fn event_loop(
                         // Like the theme key, but for the vocabulary.
                         KeyCode::Char('b') => {
                             theme::toggle_boring();
+                        }
+                        // The site screens take the terminal over and hand
+                        // it back with the property to show, if one was
+                        // picked. From the demo, this is where it goes live.
+                        KeyCode::Char('s') | KeyCode::Char('n') => {
+                            let start = if key.code == KeyCode::Char('n') {
+                                Start::New
+                            } else {
+                                Start::List
+                            };
+                            let current = rotation.get(index).map(|p| p.id.clone());
+                            let picked = sites::open(terminal, start, current.as_deref()).await?;
+                            terminal.clear()?;
+                            let cfg = Config::load()?;
+                            // A subscription can start on the way through.
+                            if picked.is_some() || !dash.demo {
+                                dash.wear(&cfg);
+                            }
+                            let Some(id) = picked else { continue };
+                            if dash.demo {
+                                let client = Arc::new(Ga::new()?);
+                                *source = Source::Api {
+                                    client,
+                                    property: id.clone(),
+                                };
+                                dash.demo = false;
+                            }
+                            *rotation = cfg.properties.clone();
+                            index = rotation.iter().position(|p| p.id == id).unwrap_or(0);
+                            (tx, rx) = mpsc::unbounded_channel();
+                            show(
+                                source,
+                                dash,
+                                &settings,
+                                &rotation[index],
+                                &tx,
+                                &mut last_live,
+                            );
                         }
                         // Tab walks the configured properties. A one-property
                         // rotation has nothing to walk to, so the key is inert
@@ -1913,6 +1915,9 @@ async fn event_loop(
                                 rotation.len() - 1
                             };
                             index = (index + step) % rotation.len();
+                            // A fresh channel: an answer still on its way is
+                            // about the site being left.
+                            (tx, rx) = mpsc::unbounded_channel();
                             show(
                                 source,
                                 dash,
@@ -2050,7 +2055,7 @@ impl Synthetic {
             .iter()
             .map(|(name, share)| {
                 // Off sessions, not users: a portal is counted by the visits it
-                // sent, which is what `craft portals` ranks by.
+                // sent, which is what the portals panel ranks by.
                 (
                     name.to_string(),
                     (self.current[1] * share * rng.gen_range(0.9..1.1)).round(),
@@ -2204,7 +2209,7 @@ fn capture_dash() -> Dash {
 /// One layer of a capture. The site paints cell backgrounds and glyphs as two
 /// stacked plates, the order a terminal composites in — see the note on `.dash`
 /// in `docs/index.html` for why a single plate cannot hold both.
-pub(crate) fn plate(buffer: &Buffer, background: bool) -> String {
+fn plate(buffer: &Buffer, background: bool) -> String {
     let area = *buffer.area();
     let mut out = String::new();
 
@@ -2447,7 +2452,7 @@ fn supporter_box(dash: &Dash, width: u16) -> Paragraph<'static> {
                 // Said out loud in the demo: nobody should read a synthetic
                 // dashboard as proof they already subscribed.
                 if dash.demo {
-                    "  ·  preview  ·  press s to switch back".to_string()
+                    "  ·  preview  ·  press S to switch back".to_string()
                 } else {
                     format!("  ·  {}", dash.supporter_line)
                 },
@@ -2485,7 +2490,7 @@ fn supporter_box(dash: &Dash, width: u16) -> Paragraph<'static> {
                 Style::default().fg(ore::stone()),
             ));
             spans.push(Span::styled(
-                "s",
+                "S",
                 Style::default()
                     .fg(ore::gold())
                     .add_modifier(Modifier::BOLD),
@@ -2544,10 +2549,8 @@ fn version_tag() -> Line<'static> {
 /// that keeps a table of figures by compressing that chart into four rows has
 /// its priorities backwards.
 ///
-/// The map comes next, ahead of the figures, because it is the one panel here
-/// you cannot get out of `craft overview`. Every number in the vitals is a
-/// one-shot report away; the world is only ever drawn here. So on a column too
-/// short for both, the map is what stays.
+/// The map comes next, ahead of the figures: on a column too short for both,
+/// the map is what stays.
 ///
 /// It rarely comes to that, because what vitals claims is the least it can be
 /// drawn in rather than the height it would like. Sitting at the bottom, it is
@@ -3398,16 +3401,17 @@ fn help_overlay(frame: &mut Frame, area: Rect, demo: bool) {
         ("arrows", "pick a pane"),
         ("shift+arr", "move the pane"),
         ("z", "zoom the pane"),
-        ("a", "CMO audit of this site"),
         ("c", "copy the MCP connector"),
         ("t", "next theme"),
         ("b", "boring - plain GA4 names"),
-        ("tab", "next property"),
+        ("s", "sites: switch or add one"),
+        ("n", "create a new site"),
+        ("tab", "next site"),
         ("? / h", "this list"),
     ];
     // Only listed where they do something.
     if demo {
-        keys.push(("s", "preview Anacrafter"));
+        keys.push(("shift+S", "preview Anacrafter"));
     } else {
         keys.push(("shift+D", "forget property"));
     }
@@ -3487,10 +3491,8 @@ fn reset_overlay(frame: &mut Frame, area: Rect) {
 
 /// What `c` copied, wide enough to read the line it copied.
 ///
-/// Wider than the other two overlays on purpose. The command is a hundred and
-/// forty characters and it is the thing somebody came here for — wrapped over
-/// four lines it is still selectable with a mouse, which is the fallback for
-/// every terminal that quietly declines OSC 52.
+/// Wide enough that the command is easy to select with a mouse, the fallback
+/// for every terminal that quietly declines OSC 52.
 fn wired_overlay(frame: &mut Frame, area: Rect, wired: &Wired) {
     let half = |text: String| {
         Line::from(Span::styled(
@@ -3510,37 +3512,16 @@ fn wired_overlay(frame: &mut Frame, area: Rect, wired: &Wired) {
         Line::from(""),
     ];
 
-    match &wired.trouble {
-        Some(trouble) => {
-            lines.push(Line::from(Span::styled(
-                format!("  {trouble}"),
-                Style::default().fg(ore::redstone()),
-            )));
-        }
-        None => {
-            lines.push(Line::from(Span::styled(
-                "  on the clipboard, if this terminal takes OSC 52:",
-                Style::default().fg(theme::sage()),
-            )));
-            lines.push(Line::from(""));
-            for chunk in wrapped(&wired.link, 60) {
-                lines.push(Line::from(Span::styled(
-                    format!("  {chunk}"),
-                    Style::default().fg(theme::fg()),
-                )));
-            }
-            lines.push(Line::from(""));
-            lines.push(half("paste it into the client's URL field, or:".into()));
-            for chunk in wrapped(&wired.command, 60) {
-                lines.push(half(chunk));
-            }
-            lines.push(Line::from(""));
-            lines.push(Line::from(Span::styled(
-                "  `craft serve` has to be running for it to answer",
-                Style::default().fg(theme::sage()),
-            )));
-        }
+    lines.push(half("copied, for Claude Code:".into()));
+    for chunk in wrapped(&wired.command, 60) {
+        lines.push(Line::from(Span::styled(
+            format!("  {chunk}"),
+            Style::default().fg(theme::fg()),
+        )));
     }
+    lines.push(Line::from(""));
+    lines.push(half("Claude Desktop: craft mcp --install".into()));
+    lines.push(half("any other client: run craft mcp over stdio".into()));
 
     lines.push(Line::from(""));
     lines.push(Line::from(vec![
@@ -5335,8 +5316,9 @@ fn footer(dash: &Dash, width: u16) -> Paragraph<'static> {
     // Each key is a hotbar slot: [key]label separated by netherite walls.
     for (k, label) in [
         ("q", "quit"),
+        ("s", "sites"),
+        ("n", "new"),
         ("r", theme::say("rebuild", "refresh")),
-        ("a", "audit"),
         ("?", "help"),
     ] {
         let mut group = vec![wall()];
@@ -5546,8 +5528,8 @@ mod tests {
     #[test]
     fn quitting_on_a_property_makes_it_the_one_the_cli_uses() {
         // The bug: Tab moved the view and nothing else, so somebody who tabbed
-        // to another property and quit found `craft overview` and a cron'd
-        // `craft watch` still reading the property they had left — while the
+        // to another property and quit found `craft mcp` still reading the
+        // property they had left — while the
         // config's own comment said Tab was how properties are switched.
         let mut cfg = two_properties();
         assert_eq!(cfg.active.as_deref(), Some("552157097"));
@@ -6026,10 +6008,8 @@ mod tests {
 
     #[test]
     fn a_column_with_room_for_one_of_them_draws_the_map() {
-        // The order between the two: every number in the vitals is a
-        // `craft overview` away, and the world is only ever drawn here. So a
-        // column too short for both keeps the map — the panel that cannot be
-        // had any other way — and not the table.
+        // The order between the two: a column too short for both keeps the
+        // map and not the table.
         let only_one = EVENTS_ROWS + 1 + MAP_ROWS;
         let room_for_both = only_one + 1 + VITALS_MIN_ROWS;
 
@@ -6174,7 +6154,7 @@ mod tests {
     #[test]
     fn what_an_assistant_reads_does_not_depend_on_the_vocabulary() {
         // The `b` key is the dashboard's costume, not a setting. Nothing in
-        // `craft mcp` or `craft serve` touches it — but they share a binary
+        // `craft mcp` touches it — but they share a binary
         // with the code that does, and a label that started going through
         // `Metric::label()` would quietly change the shape of every answer an
         // assistant gets. This is the assertion that would notice.
@@ -7926,11 +7906,7 @@ mod wired_tests {
     fn wired() -> Wired {
         Wired {
             property: "example.com".to_string(),
-            link: "http://127.0.0.1:7777/v1/mcp?token=abc123".to_string(),
-            command: "claude mcp add --transport http anacraft \
-                      'http://127.0.0.1:7777/v1/mcp?token=abc123'"
-                .to_string(),
-            trouble: None,
+            command: "claude mcp add anacraft -- craft mcp --property 1234567".to_string(),
         }
     }
 
@@ -7942,24 +7918,10 @@ mod wired_tests {
         let drawn = render(&wired(), 80, 24);
         assert!(drawn.contains("MCP CONNECTOR"), "got:\n{drawn}");
         assert!(drawn.contains("claude mcp add"), "got:\n{drawn}");
-        // Wrapped, so the halves may land on different lines — what matters
-        // is that the whole link is on screen to be selected.
-        assert!(drawn.contains("token="), "got:\n{drawn}");
-        assert!(drawn.contains("abc123"), "got:\n{drawn}");
+        assert!(drawn.contains("1234567"), "got:\n{drawn}");
         // Which property, because an assistant pointed at the wrong site is
         // worse than one pointed at none.
         assert!(drawn.contains("example.com"), "got:\n{drawn}");
-        // And the caveat: none of this answers unless the server is up.
-        assert!(drawn.contains("craft serve"), "got:\n{drawn}");
-    }
-
-    #[test]
-    fn nothing_to_copy_says_so_instead_of_showing_an_empty_box() {
-        let mut broken = wired();
-        broken.trouble = Some("no home directory to keep the secret in".into());
-        let drawn = render(&broken, 80, 24);
-        assert!(drawn.contains("no home directory"), "got:\n{drawn}");
-        assert!(!drawn.contains("claude mcp add"), "got:\n{drawn}");
     }
 
     #[test]

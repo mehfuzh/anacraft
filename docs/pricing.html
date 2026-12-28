@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pricing — anacraft</title>
-<meta name="description" content="The dashboard, the one-shot reports, craft watch and its Slack alerts, craft mcp and craft serve are free. craft configure and craft audit — with 150 CMO audit credits a month from Claude — are one plan, Anacrafter: $2.99 a month, in the browser or with craft subscribe.">
+<meta name="description" content="The dashboard, switching between sites and craft mcp are free. Creating a site in Google Analytics is one plan, Anacrafter: $2.99 a month, in the browser or with craft subscribe.">
 <link rel="canonical" href="https://anacraft.dev/pricing.html">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://anacraft.dev/pricing.html">
 <meta property="og:title" content="Pricing — anacraft">
-<meta property="og:description" content="The dashboard, the one-shot reports, craft watch and its Slack alerts, craft mcp and craft serve are free. craft configure and craft audit — with 150 CMO audit credits a month from Claude — are one plan, Anacrafter: $2.99 a month, in the browser or with craft subscribe.">
+<meta property="og:description" content="The dashboard, switching between sites and craft mcp are free. Creating a site in Google Analytics is one plan, Anacrafter: $2.99 a month, in the browser or with craft subscribe.">
   <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -20,8 +20,8 @@
  "applicationCategory": "BusinessApplication",
  "operatingSystem": "macOS, Linux, Windows",
  "url": "https://anacraft.dev/",
- "license": "https://www.apache.org/licenses/LICENSE-2.0",
- "description": "A Google Analytics 4 dashboard and CLI for the terminal. The dashboard, reports, craft watch, craft mcp and craft serve are free; the Anacrafter plan adds craft configure and craft audit with the CMO audit.",
+ "license": "https://github.com/mehfuzh/anacraft/blob/main/LICENSE",
+ "description": "A Google Analytics 4 dashboard and CLI for the terminal. The dashboard, switching between sites and craft mcp are free; the Anacrafter plan adds creating sites.",
  "offers": [
   {
    "@type": "Offer",
@@ -29,7 +29,7 @@
    "price": "0",
    "priceCurrency": "USD",
    "url": "https://anacraft.dev/pricing.html",
-   "description": "Free, with no card and no expiry: the dashboard, one-shot reports, craft watch with Slack alerts, craft mcp and craft serve."
+   "description": "Free, with no card and no expiry: the dashboard, switching between sites, and craft mcp."
   },
   {
    "@type": "Offer",
@@ -49,7 +49,7 @@
      "unitCode": "MON"
     }
    },
-   "description": "$2.99 a month, cancel any time: craft configure, craft audit with 150 CMO audit credits a month (about 35 audits), the sixteen measurement checks, and everything in Miner."
+   "description": "$2.99 a month, cancel any time: creating sites in Google Analytics from the dashboard, craft configure or your assistant, and everything in Miner."
   }
  ]
 }
@@ -64,7 +64,7 @@
    "name": "Is anacraft free?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes. The Miner tier is free with no card and no expiry: the dashboard, the one-shot reports, craft watch with Slack alerts, craft mcp and craft serve. anacraft is open source under Apache-2.0."
+    "text": "Yes. The Miner tier is free with no card and no expiry: the dashboard, switching between sites, and craft mcp. The source is public under the Business Source License 1.1."
    }
   },
   {
@@ -80,15 +80,15 @@
    "name": "What does the Anacrafter plan add?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "craft configure, which creates the GA4 property and its web stream and prints the tag, and craft audit, the CMO audit: Claude scores the site out of 100 and ranks the fixes. It includes 150 CMO audit credits a month, enough for about 35 audits, renewed on the 1st, and the sixteen measurement checks with --fix."
+    "text": "Creating sites. Press n in the dashboard, run craft configure, or ask your assistant, and craft creates the GA4 property and its web stream and gives you the tag to paste."
    }
   },
   {
    "@type": "Question",
-   "name": "Can I try the CMO audit without subscribing?",
+   "name": "Can I try anacraft without an account?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yes. craft audit --demo shows the whole CMO audit on sample data and needs no subscription."
+    "text": "Yes. craft demo runs the whole dashboard on synthetic data, with no sign-in and no subscription."
    }
   },
   {
@@ -1065,8 +1065,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
     <div class="nav-links">
-      <a href="/audit.html">Audit</a>
-      <a href="/alerts.html">Alerts</a>
+      <a href="/agents.html">Agents</a>
       <a href="/mcp.html">MCP</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
@@ -1083,10 +1082,9 @@
         <h1>Become an <em>Anacrafter.</em></h1>
         <p class="lede">
           Everything that <b>reads</b> your numbers is free, and stays free — the
-          dashboard, every report, <b>craft watch</b> and its Slack alerts,
-          <b>craft mcp</b> for your assistant and <b>craft serve</b>. One plan,
-          $2.99 a month, adds the two that do more: <b>craft configure</b> makes the
-          GA4 property, and <b>craft audit</b> has Claude score your site as your CMO.
+          dashboard, switching between your sites, and <b>craft mcp</b> for your
+          assistant. One plan, $2.99 a month, adds <b>creating sites</b>: type a
+          domain, and craft makes the GA4 property and gives you the tag.
         </p>
         <div class="cta">
           <a href="#plans" class="btn fill">See the plan ↓</a>
@@ -1099,7 +1097,7 @@
   <section id="plans">
     <div class="wrap">
       <div class="sec-label">The plans</div>
-      <h2>Free to read. $2.99 to set up and check.</h2>
+      <h2>Free to read. $2.99 to create sites.</h2>
       <p class="sec-sub">
         No tiers to compare and nothing held back for a bigger plan — and if you
         were on the old Pro or Elite plan, you keep everything you had.
@@ -1110,18 +1108,15 @@
     <div class="fig">Free</div>
     <div class="per">no card, no expiry</div>
     <ul>
-      <li><b>The dashboard</b> — seven panels, realtime feed, achievements</li>
-      <li><b>One-shot reports</b> — overview, pages, portals, realms, live</li>
-      <li><b>craft watch</b> — what moved further than it usually does, in the
-        terminal or to a <a href="/alerts.html">Slack channel</a></li>
+      <li><b>The dashboard</b> — eight panels, realtime feed, achievements</li>
+      <li><b>Switching sites</b> — <code>s</code> lists every property your
+        account can read, <code>tab</code> goes to the next one</li>
       <li><b>craft mcp</b> — the dashboard's numbers over the Model Context
         Protocol, for Claude Desktop or any MCP client</li>
-      <li><b>craft serve</b> — the API and the page it opens: sign in,
-        make the property, copy the tag, without a terminal</li>
       <li><b>craft login · props · use</b> — connect a property you already have</li>
       <li><b>Every property</b> you save, seven palettes, synthetic-data mode</li>
     </ul>
-    <div class="foot">Apache-2.0. The whole thing is on
+    <div class="foot">BUSL-1.1. The whole thing is on
       <a href="https://github.com/mehfuzh/anacraft">GitHub</a>.</div>
   </div>
 
@@ -1130,15 +1125,10 @@
     <div class="fig">$2.99</div>
     <div class="per">per month · cancel any time</div>
     <ul>
-      <li><b>craft configure</b> — creates the GA4 property and its web stream,
-        prints the tag</li>
-      <li><b>craft audit</b> — your CMO: Claude scores the site out of 100
-        across measurement, crawlability, page clarity, AI visibility and
-        growth, and ranks the fixes, each a prompt for your AI agent</li>
-      <li><b>150 CMO audit credits a month</b> — enough for about 35 audits,
-        renewed on the 1st</li>
-      <li><b>Sixteen measurement checks</b> under it, and <code>--fix</code>
-        to apply the ones GA4 can repair itself</li>
+      <li><b>Creating a site</b> — press <code>n</code> and type a domain: craft
+        makes the GA4 property and its web stream and shows the tag to paste</li>
+      <li><b>craft configure</b> — the same from a script, and
+        <b>configure_site</b> for your assistant</li>
       <li>The gold ★ on your dashboard</li>
       <li>Everything in Miner, which is most of it — and one subscription,
         every machine you sign in on</li>
@@ -1146,7 +1136,7 @@
     <a class="buy" href="https://buy.stripe.com/3cIdR93sU4SbfECab79MY02" data-plan="basic" data-name="Anacrafter" data-value="2.99">Subscribe — $2.99/month</a>
     <p class="then">Pay with your Google sign-in email, then <code>craft login</code> on any
       machine.</p>
-    <div class="foot"><code>craft audit --demo</code> shows the whole CMO audit on sample data and
+    <div class="foot"><code>craft demo</code> shows the whole dashboard on synthetic data and
       needs no subscription.</div>
   </div>
 </div>
@@ -1160,16 +1150,12 @@
       <div style="max-width:1000px">
       <table class="tbl">
   <tr><th>Command</th><th>Plan</th><th>What it does</th></tr>
-  <tr><td>craft</td><td class="free">Free</td><td>The dashboard. With no property saved it runs on synthetic data</td></tr>
-  <tr><td>craft configure</td><td class="sub">★ Anacrafter</td><td>Creates the GA4 property and web stream, prints the tag with the real measurement id — the ask arrives on the page the Google sign-in already ends on</td></tr>
+  <tr><td>craft</td><td class="free">Free</td><td>The dashboard: <code>s</code> switches sites, <code>n</code> creates one (★ Anacrafter). With no property saved it runs on synthetic data</td></tr>
+  <tr><td>craft configure</td><td class="sub">★ Anacrafter</td><td>Creates the GA4 property and web stream, prints the tag with the real measurement id</td></tr>
   <tr><td>craft login · props · use</td><td class="free">Free</td><td>Sign in, list properties, pick the default</td></tr>
-  <tr><td>craft overview · pages · portals · realms · live</td><td class="free">Free</td><td>One-shot reports that print and exit</td></tr>
+  <tr><td>craft delete</td><td class="free">Free</td><td>Forgets a property here; <code>--all</code> also moves it to the Analytics trash</td></tr>
   <tr><td>craft theme · demo</td><td class="free">Free</td><td>Palettes, and the whole dashboard on synthetic data</td></tr>
-  <tr><td>craft audit</td><td class="sub">★ Anacrafter</td><td>The CMO audit: Claude scores the site out of 100 and ranks the fixes, each a prompt for your AI agent — about 35 audits a month. Underneath, sixteen checks on how the property is measuring, and <code>--fix</code> applies the ones GA4 can repair itself</td></tr>
-  <tr><td>craft watch</td><td class="free">Free</td><td>Compares the last complete day against its own normal and reports what moved — to the terminal</td></tr>
-  <tr><td>craft slack</td><td class="free">Free</td><td>Picks the Slack channel a watch posts to, so the alerts arrive where the team already is</td></tr>
   <tr><td>craft mcp</td><td class="free">Free</td><td>Serves the same numbers over the Model Context Protocol, for Claude Desktop or any MCP client</td></tr>
-  <tr><td>craft serve</td><td class="free">Free</td><td>The local API and the page it opens — sign in, make the property, copy the tag — for a browser or an AI app builder instead of a terminal</td></tr>
   <tr><td>craft subscribe</td><td class="free">Free</td><td>Opens the $2.99 checkout — <code>--check</code> only reads where the account stands</td></tr>
 </table>
       </div>
@@ -1237,11 +1223,11 @@
   <div class="note">
     <h3>The gate is a line in your config</h3>
     <p>It is one <code>supporter = true</code> in a TOML file you own, in a binary you can rebuild
-    from Apache-2.0 source. We are not going to pretend otherwise: no phone-home, no licence check
+    from public source. We are not going to pretend otherwise: no phone-home, no licence check
     on launch beyond the one keeping your own subscription current, and no telemetry anywhere in
     the binary.</p>
-    <p>So it is an honest ask rather than a lock — $2.99 a month for the commands that
-    set a site up and check it is measuring properly, from the people who wrote them.</p>
+    <p>So it is an honest ask rather than a lock — $2.99 a month for creating
+    sites, to the people who wrote it.</p>
   </div>
 
   <div class="note">
@@ -1259,7 +1245,7 @@
       <h2>Start mining your metrics.</h2>
       <p style="margin-top:16px;max-width:48ch;margin-left:auto;margin-right:auto;font-size:15.5px;color:var(--dim);">
         Install anacraft and use everything that reads your numbers for free —
-        subscribe when you want the property made and the site audited.
+        subscribe when you want a new site created.
       </p>
       <div class="cta" style="margin-top:36px;justify-content:center;">
         <a href="/#start" class="btn fill">Install anacraft →</a>
@@ -1317,7 +1303,7 @@
       // it, and an event named `purchase` on a button is a revenue figure
       // made of intentions. It also populates GA4's `totalRevenue`, so
       // getting it wrong here makes every ARPU and ROAS number on the
-      // property wrong, and `craft audit` would be right to call it.
+      // property wrong.
       buy.addEventListener('click', function () {
         if (typeof gtag !== 'function') return;
         var value = Number(buy.dataset.value);

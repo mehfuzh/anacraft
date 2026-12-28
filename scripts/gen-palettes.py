@@ -149,9 +149,8 @@ def css(p):
 # restore — `agents.html` excepted, which styles itself and has no `:root` in
 # the shared shape to hang them off.
 PAGES = [
-    "index.html", "audit.html", "mcp.html", "serve.html", "alerts.html",
-    "setup-ga4.html", "pricing.html", "burn.html", "success.html",
-    "privacy.html", "terms.html", "agents.html",
+    "index.html", "mcp.html", "setup-ga4.html", "pricing.html",
+    "success.html", "privacy.html", "terms.html", "agents.html",
 ]
 
 # The stylesheet `craft serve` carries in the binary and serves at `/app.css`.

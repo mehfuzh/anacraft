@@ -918,8 +918,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
     <div class="nav-links">
-      <a href="/audit.html">Audit</a>
-      <a href="/alerts.html">Alerts</a>
+      <a href="/agents.html">Agents</a>
       <a href="/mcp.html">MCP</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
@@ -1111,9 +1110,7 @@ craft login opens a browser to sign in with Google, so leave that one to me.</pr
         Open <a href="/app/">anacraft.dev/app</a>, sign in
         with Google, pick or create the GA4 property for your site, and copy the
         block that goes into your agent. Nothing to read, four things to click,
-        nothing on your machine. Rather run it yourself? The same page is
-        <code>craft serve</code> on your own machine, and every endpoint behind
-        it is <a href="/serve.html">written down</a>.
+        nothing on your machine.
       </p>
 
       <div class="steps">
@@ -1155,16 +1152,13 @@ craft login opens a browser to sign in with Google, so leave that one to me.</pr
               It is
               <a href="/pricing.html" style="color:var(--jade);text-decoration:underline;">free</a>,
               and so is step 04 — a Google sign-in is all either asks.
-              Prefer your own machine? <code>craft serve</code> runs the same
-              page locally, free, and <code>craft serve --demo</code> walks it
-              first, creating nothing.
             </p>
             <p style="margin-top:12px;">
-              Rather stay in the terminal? <code>craft configure yoursite.com</code>
-              does the same in one command and saves the property as your
-              default. It is part of the
+              Rather stay in the terminal? Press <code>n</code> in
+              <code>craft</code>, or run <code>craft configure yoursite.com</code>:
+              either does the same and saves the property. It is part of the
               <a href="/pricing.html" style="color:var(--jade);text-decoration:underline;">Anacrafter plan</a>
-              — $2.99 a month, with <code>craft audit</code> in it too.
+              — $2.99 a month.
             </p>
           </div>
         </div>
@@ -1182,8 +1176,8 @@ craft login opens a browser to sign in with Google, so leave that one to me.</pr
               publish.
             </p>
             <p style="margin-top:12px;">
-              Publish, then <code>craft live</code> to watch the first visit
-              land.
+              Publish, then open <code>craft</code> on the property to watch the
+              first visit land.
             </p>
           </div>
         </div>
@@ -1235,8 +1229,7 @@ craft login opens a browser to sign in with Google, so leave that one to me.</pr
             <div class="callout" style="margin-top:24px;">
               <h4>Want to see it before you commit?</h4>
               <p>
-                <code>craft serve --demo</code> walks the whole page on
-                synthetic data, creating nothing, and
+                <code>craft demo</code> runs the dashboard on synthetic data, and
                 <code>craft mcp --demo</code> does the same for Claude
                 — no Google account needed. Both are
                 <a href="/pricing.html" style="color:var(--jade);text-decoration:underline;">free</a>
@@ -1355,14 +1348,11 @@ craft login opens a browser to sign in with Google, so leave that one to me.</pr
         anacraft is not just an MCP server. Run <code>craft dash</code>
         in any terminal for a full-screen, live-updating dashboard with
         ore-textured bars, sparklines, and achievement toasts when the
-        numbers move. Free, like <code>craft watch</code>, which tells you
-        what moved further than it usually does.
+        numbers move. <code>s</code> switches between your sites. Free.
       </p>
 
       <div class="code"><span class="w">craft dash</span> <span class="c"># live dashboard for the default property</span>
-        <span class="w">craft dash --demo</span> <span class="c"># synthetic data, no account needed</span>
-        <span class="w">craft watch</span> <span class="c"># the last complete day, against its own normal</span>
-        <span class="w">craft overview --format json</span> <span class="c"># one-shot, scriptable</span></div>
+        <span class="w">craft dash --demo</span> <span class="c"># synthetic data, no account needed</span></div>
     </div>
   </section>
 

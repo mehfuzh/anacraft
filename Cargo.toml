@@ -3,7 +3,7 @@ name = "anacraft"
 version = "0.51.6"
 edition = "2021"
 rust-version = "1.74"
-description = "Ask your Google Analytics 4 property questions through an MCP server, and configure, audit and read it from the terminal"
+description = "Create, switch and monitor Google Analytics 4 sites from one terminal window, and read them over MCP"
 license = "BUSL-1.1"
 repository = "https://github.com/mehfuzh/anacraft"
 readme = "README.md"
@@ -17,8 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "io-std", "io-util", "net", "signal"] }
-axum = { version = "0.7", default-features = false, features = ["http1", "json", "tokio", "query", "form"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "io-std", "io-util"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -28,20 +27,10 @@ ratatui = "0.29"
 crossterm = "0.28"
 base64 = "0.22"
 sha2 = "0.10"
-# The one thing `craft serve`'s bearer token is mixed with that nobody can
-# look up. A property id is printed in the tag on every page of the site it
-# measures and a Google `sub` rides in every id token, so the token derived
-# from them is only as private as the key it is derived under.
-hmac = { version = "0.12", default-features = false }
 rand = "0.8"
 open = "5"
 dirs = "5"
 toml = "0.8"
-# The views `craft serve` renders. Default features off: the config file, the
-# humansize and num-traits filters and the urlencode filter are all weight on
-# a binary tuned for size, and none of them is used. Escaping is not a
-# feature — it is what the templates are for.
-askama = { version = "0.12", default-features = false }
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [profile.release]

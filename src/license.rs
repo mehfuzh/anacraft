@@ -44,11 +44,11 @@ use crate::config::Config;
 /// The plan a subscription is on, as the service spells it.
 ///
 /// Anacraft sells one plan — Anacrafter, $2.99 a month — and it unlocks
-/// `craft configure` and `craft audit`. `craft watch` (Slack alerts too),
-/// `craft mcp` and `craft serve` are free. `Pro` and `Elite` are
-/// the two plans that were sold above it for a while; the service still
+/// creating Google Analytics properties: `n` in the dashboard, `craft
+/// configure`, and the MCP `configure_site` tool. Everything else is free.
+/// `Pro` and `Elite` were sold above it for a while; the service still
 /// reports them for a subscriber who took one, and they unlock the same
-/// things. Every dollar figure lives here, once.
+/// thing. Every dollar figure lives here, once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     Basic,
@@ -459,9 +459,8 @@ fn client() -> Result<reqwest::Client> {
         .context("building the subscription HTTP client")
 }
 
-/// `pub(crate)` for `craft burn`, which talks to the same project through the
-/// same anon key and has no reason to build a second client to do it.
-pub(crate) async fn rpc(name: &str, body: serde_json::Value) -> Result<String> {
+/// One call to the subscription service.
+async fn rpc(name: &str, body: serde_json::Value) -> Result<String> {
     let (url, key) = project().context("this build has no subscription service configured")?;
     let res = client()?
         .post(format!("{url}/rest/v1/rpc/{name}"))
@@ -577,8 +576,8 @@ fn parse(body: &str) -> Result<Status> {
     serde_json::from_value(row).context("reading the subscription row")
 }
 
-/// The launch-time check, run on the way into the dashboard, `craft watch`
-/// and the MCP server.
+/// The launch-time check, run on the way into the dashboard and
+/// the MCP server.
 ///
 /// Cheap by design: a fresh cache answers without a request, an unreachable
 /// service keeps a paid-up subscriber going for `GRACE`, and a build with no
@@ -812,41 +811,14 @@ fn line_from_seed(seed: &[u8]) -> &'static str {
     SUPPORTER_LINES[digest[0] as usize % SUPPORTER_LINES.len()]
 }
 
-/// The subscriber gate, and the sentence that gets an unsubscribed user
-/// unstuck.
-///
-/// Shared by every command that is part of the subscription so the wording
-/// exists once: `craft mcp` relays it through a locked tool, `craft watch`
-/// bails with it. `command` names the caller, because "run this with --demo"
-/// is only useful advice if it names the thing to run.
-///
-/// `tier` is the plan this machine is on — the cached answer from [`sync`].
-/// There is one plan, so any live subscription opens every gate; a `pro` or
-/// `elite` row is a subscriber from when there were three, and they keep
-/// everything they had.
-///
-/// It is a soft gate. The answer it consults is a line of TOML in a config
-/// anybody can edit, in a binary anybody can rebuild — the point is to ask
-/// honestly, not to be unpickable.
-pub fn gate(tier: Option<Tier>, command: &str) -> std::result::Result<(), String> {
-    match tier {
-        Some(_) => Ok(()),
-        None => Err(subscribe_first(command)),
-    }
-}
-
-/// The ask for somebody who has not subscribed at all.
-fn subscribe_first(command: &str) -> String {
+/// The ask for somebody creating a property without the plan, worded once for
+/// the MCP tool to relay. One paragraph: it travels inside JSON.
+pub fn subscribe_first() -> String {
     format!(
-        "{command} is part of the Anacraft subscription ({}).\n     \
-         Run `craft subscribe` to start one — it writes the plan into {} \
-         once the payment clears. Already subscribed on another machine? \
-         `craft login` with the same Google account, then `craft subscribe --check`.\n     \
-         `{command} --demo` runs on synthetic data and needs no subscription.",
-        Tier::Basic.monthly(),
-        crate::config::Config::path()
-            .map(|p| p.display().to_string())
-            .unwrap_or_else(|_| "your config".into())
+        "creating a Google Analytics property is part of the Anacrafter plan ({}). \
+         Run `craft subscribe` in a terminal to start one. Already subscribed on another \
+         machine? `craft login` with the same Google account, then `craft subscribe --check`.",
+        Tier::Basic.monthly()
     )
 }
 
@@ -1351,14 +1323,9 @@ mod tests {
     }
 
     #[test]
-    fn any_live_plan_opens_every_gate() {
-        for tier in [Tier::Basic, Tier::Pro, Tier::Elite] {
-            assert!(gate(Some(tier), "craft watch").is_ok());
-            assert!(gate(Some(tier), "craft audit").is_ok());
-            assert!(gate(Some(tier), "craft mcp").is_ok());
-        }
-        let err = gate(None, "craft mcp").unwrap_err();
-        assert!(err.contains("craft subscribe"), "no way in: {err}");
-        assert!(err.contains("$2.99"), "no price in the ask: {err}");
+    fn the_ask_names_the_price_and_the_way_in() {
+        let ask = subscribe_first();
+        assert!(ask.contains("craft subscribe"), "no way in: {ask}");
+        assert!(ask.contains("$2.99"), "no price in the ask: {ask}");
     }
 }

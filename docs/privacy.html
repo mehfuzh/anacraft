@@ -299,8 +299,7 @@
   <div class="wrap nav-in">
     <a class="brand" href="/"><svg class="pick" role="img" aria-label="A" width="14" height="14" viewBox="1 1 14 14" shape-rendering="crispEdges" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="8" height="1"/><rect x="4" y="4" width="8" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="9" y="5" width="4" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="9" y="6" width="4" height="1"/><rect x="2" y="7" width="4" height="1"/><rect x="10" y="7" width="4" height="1"/><rect x="2" y="8" width="4" height="1"/><rect x="10" y="8" width="4" height="1"/><rect x="1" y="9" width="4" height="1"/><rect x="11" y="9" width="4" height="1"/><rect x="1" y="10" width="14" height="1"/><rect x="1" y="11" width="14" height="1"/><rect x="1" y="12" width="4" height="1"/><rect x="11" y="12" width="4" height="1"/><rect x="1" y="13" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="1" y="14" width="4" height="1"/><rect x="11" y="14" width="4" height="1"/></svg>nacraft</a>
     <div class="nav-links">
-      <a href="/audit.html">Audit</a>
-      <a href="/alerts.html">Alerts</a>
+      <a href="/agents.html">Agents</a>
       <a href="/mcp.html">MCP</a>
       <a href="/pricing.html">Pricing</a>
       <a class="nav-cta" href="/app/">Sign in</a>
@@ -313,17 +312,16 @@
 
 <div class="eyebrow">Legal</div>
 <h1>Privacy Policy</h1>
-<div class="stamp">Last updated 6 December 2026</div>
+<div class="stamp">Last updated 28 December 2026</div>
 
 <div class="tldr">
   <div class="h">The short version</div>
   <p>anacraft runs on your own computer. Your Google Analytics data goes straight from Google's API to
   your terminal — it is never copied to or stored on any machine the maintainers control, and we collect
   nothing about you.</p>
-  <p><b>One exception: the CMO audit.</b> When <code>craft audit</code> asks Claude for a site score,
-  it sends a summary of the property's numbers and the text of a few public pages of your site to
-  Anthropic, through our service, for that one answer. It is described in full in
-  <a href="#cmo">section 05</a>, and <code>craft audit --no-ai</code> runs without it.</p>
+  <p><b>Older versions had one exception.</b> Versions 0.49 to 0.51 included a CMO audit that sent a
+  summary to Claude after asking you. It has been removed; <a href="#cmo">section 05</a> says what
+  those versions do.</p>
 </div>
 
 <h2><span class="n">01</span>What anacraft accesses</h2>
@@ -332,29 +330,28 @@
 <code>https://www.googleapis.com/auth/analytics.edit</code>. The read scope covers everything the
 program is for — the same aggregate figures the GA4 web interface shows, visitors, sessions, page views
 and events, broken down by things like date, page, country, device and traffic source — plus the list
-of properties your account can open. The edit scope is only ever used by <code>craft configure</code>,
-which creates a GA4 property and its web stream for a domain you name, and by
+of properties your account can open. The edit scope is only ever used to
+create a GA4 property and its web stream for a domain you name (<code>n</code> in the dashboard,
+<code>craft configure</code>, or <code>configure_site</code> over MCP), and by
 <code>craft delete --all</code>, which deletes exactly the property you name. Keeping the edit scope on
 the same consent screen as the read one is deliberate: signing in once is the whole browser trip, and
 setup never has to interrupt the guide with a second one.</p>
 <p>anacraft does not request your name, profile, or any other Google service, so reports and setup both
 stay inside your own Analytics account. Requests go directly from your machine to Google's Analytics
-APIs and to nothing else — except the CMO audit, in <a href="#cmo">section 05</a>.</p>
+APIs and to nothing else.</p>
 
 <h2><span class="n">02</span>What is stored on your computer</h2>
 <p>Two files, plus one you may never create. Your Google tokens live in
 <code>~/.anacraft/token.json</code>, written <code>0600</code> on macOS and Linux so only your user
 account can read it. Your chosen properties and their display settings live in
 <code>~/.config/anacraft/config.toml</code>, which holds no credentials. If you supply your own OAuth
-client, it goes in <code>~/.anacraft/client.json</code>. And if you use the
-<a href="#cmo">CMO audit</a>, each property's last audit — Claude's score, its summary and its fixes,
-which quote some of the property's figures — is kept in <code>~/.anacraft/cmo/</code>, so opening it
-again costs nothing.</p>
+client, it goes in <code>~/.anacraft/client.json</code>. Versions 0.49 to 0.51
+also kept each property's last CMO audit in <code>~/.anacraft/cmo/</code>; nothing reads that folder
+now, and you can delete it.</p>
 <p>The split is deliberate: <code>~/.config</code> is a directory people commonly sync to dotfile
 repositories, so nothing secret is kept there.</p>
 <p>That is the whole list. <b>The dashboard never writes Analytics figures to disk</b>; they live in
-memory while it is open and are gone when you quit. The saved CMO audits are the one exception, and
-deleting <code>~/.anacraft/cmo/</code> removes them.</p>
+memory while it is open and are gone when you quit.</p>
 <p><b>In the browser.</b> <a href="/app/">anacraft.dev/app</a> does the same setup without
 installing anything, and it too runs on your own computer, in the browser tab you open it in. Your
 Google access token is kept in that tab's session storage, is sent only to Google's APIs, and is
@@ -368,8 +365,7 @@ binary. There is no plaintext transport and no option to disable verification.</
 <code>~/.anacraft/token.json</code> with permissions <code>0600</code> on macOS and Linux, so no other
 user account on the machine can read it. On Windows it is written into your user profile and protected
 by that account's own file permissions. The dashboard's Analytics figures are never written to disk —
-they exist in memory while it is open and are gone when you quit. The only analytics-derived file is
-the saved CMO audit in <code>~/.anacraft/cmo/</code>, on your machine and nowhere else.</p>
+they exist in memory while it is open and are gone when you quit.</p>
 <p><b>During sign-in.</b> The login uses the OAuth 2.0 authorization code flow with
 <a href="https://datatracker.ietf.org/doc/html/rfc7636">PKCE</a>, deriving an <code>S256</code>
 challenge from a single-use random verifier, so an intercepted authorization code cannot be redeemed
@@ -380,16 +376,15 @@ operating system assigns for that one login, and the reply is checked against a 
 <code>https://www.googleapis.com/auth/analytics.readonly</code> for reading reports and
 <code>https://www.googleapis.com/auth/analytics.edit</code> for the two write commands. The write scope
 is wider than the code's use of it — it could change any configuration — so what keeps it bounded is
-that anacraft issues no analytics writes except the one create in <code>craft configure</code> and the
+that anacraft issues no analytics writes except that create and the
 one named delete behind <code>craft delete --all</code>, each against a domain or property you typed.</p>
 <p><b>By not keeping it.</b> The strongest protection here is structural: there is no account to
-compromise and no copy of your analytics anywhere but your own machine. The one time figures leave it —
-the CMO audit — they pass through and are not stored; see <a href="#cmo">section 05</a>.</p>
+compromise and no copy of your analytics anywhere but your own machine.</p>
 <p><b>Revocation.</b> You can withdraw access at any time — <code>anacraft logout</code> revokes the
 token with Google and deletes it from disk, and
 <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> revokes it from
 Google's side independently of this program.</p>
-<p><b>Auditable.</b> anacraft is open source under Apache 2.0. The entire authentication path is in
+<p><b>Auditable.</b> The source is public. The entire authentication path is in
 <code>src/auth.rs</code>, so
 none of the above has to be taken on trust.</p>
 
@@ -402,19 +397,21 @@ none of the above has to be taken on trust.</p>
 </ul>
 <p>That list describes the program you install. The website you are reading it on is covered separately
 in <a href="#site">section 09</a>.</p>
-<p><b>One exception, and it is opt-in.</b> If you put the <a href="/burn.html">craft badge</a> on your own
-site, the badge is an image served from our endpoint — so your visitors' browsers request it, and those
+<p><b>One exception, from older versions, and it was opt-in.</b> Versions up to 0.51 could make a craft
+badge. If you put one on your own site, the badge is an image served from our endpoint — so your visitors' browsers request it, and those
 requests reach us the way loading any hosted image reaches its host. We set no cookie and the badge
 carries no script, but the requests do arrive here, and saying otherwise would be a claim about images
-that is not true of any of them. The number behind the badge is also republished from your machine as
-you use anacraft, so the badge stays current without you re-running anything: that is one integer,
+that is not true of any of them. Those versions also republish the number behind the badge from your
+machine as you use them: that is one integer,
 sent against the badge's own id, and it is the whole of what leaves. Analytics data itself never does.
 A site without a badge sends us nothing at all.</p>
 
-<h2 id="cmo"><span class="n">05</span>The CMO audit and Claude</h2>
-<p><code>craft audit</code> on a subscription asks Claude, Anthropic's AI model, for a site score and a
-list of fixes. To do that it sends, over HTTPS, to an anacraft service on Supabase which passes it to
-Anthropic's API:</p>
+<h2 id="cmo"><span class="n">05</span>The CMO audit in versions 0.49 to 0.51</h2>
+<p>Current versions of anacraft send nothing to any AI model, and have no audit. If you connect an assistant yourself with <code>craft mcp</code>, that assistant
+receives the figures it asks for, under its own provider's terms.</p>
+<p>Versions 0.49 to 0.51 could ask Claude, Anthropic's AI model, for a site score and a list of fixes. If
+you still run one of them and agree when it asks, it sends, over HTTPS, to an anacraft service on
+Supabase which passes it to Anthropic's API:</p>
 <ul>
   <li><b>Aggregate Analytics figures</b> for the audit window — totals, and sessions by landing page,
       channel, source, device and hostname. Counts and rates, never anything about an individual
@@ -429,16 +426,13 @@ account id, email, the credits used and Claude's message id. <b>The figures and 
 stored by us.</b> Anthropic processes them under its
 <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a>, which do not allow
 training models on API data, and keeps them only as long as those terms describe.</p>
-<p>Nothing is sent until you agree: the first time <code>craft audit</code> would ask Claude, it says
-what it is about to send and asks, and remembers the answer. Say no and every later audit runs only the
-local checks; <code>craft audit --ai</code> asks Claude for one run, and <code>--no-ai</code> never
-does.</p>
+<p>Those versions send nothing until you agree. Updating to a current version removes the feature.</p>
 
 <h2><span class="n">06</span>Google API Services Limited Use</h2>
 <p>anacraft's use of information received from Google APIs adheres to the
 <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User
 Data Policy</a>, including the Limited Use requirements. Data obtained through the Google Analytics APIs
-is used only to show you your own numbers in response to a command you ran, and — for the CMO audit in
+is used only to show you your own numbers in response to a command you ran, and — only in the older versions described in
 <a href="#cmo">section 05</a> — transferred to Anthropic solely to produce that audit for you. It is not
 sold, not used for advertising, and not used to develop or train AI or machine-learning models.</p>
 
@@ -457,12 +451,12 @@ README for details.</p>
   <li><a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> — withdraw
       access from Google's side at any time.</li>
 </ul>
-<p>We keep no analytics data to delete. The CMO audit's credit rows can be removed on request to
+<p>We keep no analytics data to delete. The credit rows kept for the old CMO audit can be removed on request to
 <a href="mailto:support@anacraft.dev">support@anacraft.dev</a>.</p>
 
 <h2 id="site"><span class="n">09</span>The website, changes, and contact</h2>
 <p><b>The program collects nothing. The website does, if you let it.</b> Everything above describes the
-anacraft binary, which has no telemetry and contacts a server of ours only for the subscription and the CMO audit. This section is about
+anacraft binary, which has no telemetry and contacts a server of ours only for the subscription. This section is about
 anacraft.dev, which is a separate thing.</p>
 <p>anacraft.dev is a static site on GitHub Pages. It uses Google Analytics to count visits, configured
 with <code>client_storage: 'none'</code> so that <b>it writes no cookies and stores nothing on your

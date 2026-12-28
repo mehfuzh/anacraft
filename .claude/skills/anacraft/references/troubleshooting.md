@@ -17,7 +17,7 @@ went wrong. Almost every message names the command that fixes it.
 | `Google rate-limited this request; try again shortly` | GA4 quota, shared with anything else reading the property | Wait. If it repeats, lengthen `refresh`, or register your own OAuth client so the quota is yours |
 | `unexpected response shape from Google` | An API returned something unparseable — nearly always an error page behind a proxy or captive portal | Check the network before the tool |
 | `no theme called <name>` | Typo | `craft theme` lists them |
-| `<command> is part of the Anacraft subscription ($2.99/month).` | The gate on `craft configure` and `craft audit`, the only paid commands. `watch`, `slack`, `mcp` and `serve` have no gate | `craft subscribe`, or `craft audit --demo` |
+| `creating a Google Analytics property is part of the Anacrafter plan ($2.99/month)` | `configure_site` over MCP was about to create a property with no active plan | `craft subscribe`; on a second machine `craft login`, then `craft subscribe --check` |
 | `not logged in — run craft login in a terminal, then restart the MCP client` | The MCP server found no token | Run `craft login` yourself, in a terminal — the server will not open a browser |
 | `found nowhere writable to install to` | Installer could not write to `/usr/local/bin` or `~/.local/bin` | `INSTALL_DIR=~/bin curl … \| bash` |
 | `could not work out the latest release` | GitHub API unreachable or rate-limited | `VERSION=v0.6.0 curl … \| bash` to pin one |
@@ -30,14 +30,7 @@ partial, so a site that started collecting this morning has nothing to show.
 Then confirm data is arriving at all — GA4 Realtime, not its standard reports,
 which lag 24–48 hours.
 
-**The numbers arrive but look wrong.** Conversions stuck at zero, revenue
-always nothing, a bounce rate too good to be true, traffic that is almost all
-direct. Run `craft audit` before investigating any of them individually: all
-four have a common measurement cause, the audit names which, and each finding
-carries what it means and what fixes it. `craft audit --demo` shows the shape of
-the report without touching an account.
-
-**Realtime says zero but the reports are fine.** `live` is a 30-minute window.
+**Realtime says zero but the reports are fine.** RIGHT NOW is a 30-minute window.
 Zero is usually the truth about a small site.
 
 **The dashboard shows numbers with an error line.** A refresh failed and the
@@ -64,10 +57,10 @@ than drawing something broken. The notice prints the current size against the
 minimum.
 
 **`Ctrl`+digit does nothing.** Not every terminal can send it. The bare digits
-`1`–`7` and the letters `e l m p v g d` toggle the same panels.
+`1`–`8` and the letters `e l m p v g d o` toggle the same panels.
 
 **Nothing happens on `tab`.** It walks the configured properties, so a config
-with one property has nowhere to go. `craft use <id>` adds another.
+with one property has nowhere to go. `s` adds another.
 
 ## Where the problem is not
 

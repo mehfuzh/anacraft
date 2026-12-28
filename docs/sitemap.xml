@@ -2,52 +2,32 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://anacraft.dev/</loc>
-    <lastmod>2026-09-13</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://anacraft.dev/audit.html</loc>
-    <lastmod>2026-09-13</lastmod>
-    <priority>0.9</priority>
-  </url>
-  <url>
     <loc>https://anacraft.dev/mcp.html</loc>
-    <lastmod>2026-09-13</lastmod>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://anacraft.dev/serve.html</loc>
-    <lastmod>2026-09-19</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://anacraft.dev/agents.html</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://anacraft.dev/alerts.html</loc>
-    <lastmod>2026-09-03</lastmod>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://anacraft.dev/setup-ga4.html</loc>
-    <lastmod>2026-09-01</lastmod>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://anacraft.dev/burn.html</loc>
-    <lastmod>2026-09-13</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://anacraft.dev/pricing.html</loc>
-    <lastmod>2026-09-13</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://anacraft.dev/privacy.html</loc>
-    <lastmod>2026-09-01</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.3</priority>
   </url>
   <url>
@@ -57,7 +37,7 @@
   </url>
   <url>
     <loc>https://anacraft.dev/llms.txt</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-28</lastmod>
     <priority>0.5</priority>
   </url>
 </urlset>
