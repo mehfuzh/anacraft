@@ -417,6 +417,12 @@
   }
   .pc-chan { font-family: var(--mono); font-size: 12px; color: var(--dim);
     padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  /* The home hero says one thing, so it is set smaller than the guides'. */
+  .hero#top { padding: 72px 0 56px; }
+  .hero#top h1 { font-size: clamp(30px, 4vw, 48px); line-height: 1.08; max-width: 14em; }
+  .hero#top .lede { margin-top: 18px; font-size: 16px; line-height: 1.6; max-width: 46ch; }
+  .hero#top .lede a { color: var(--jade); }
+  .hero#top .cta { margin-top: 28px; }
   .sl { list-style: none; margin: 0; padding: 8px 0; font-family: var(--mono); font-size: 13px; }
   .sl li { display: flex; gap: 10px; padding: 6px 16px; color: var(--fg); }
   .sl li.on { background: var(--line); }
@@ -745,7 +751,7 @@
   <div class="wrap hero-in">
    <div class="hero-say">
     <h1>Your website analytics, in one <em>terminal window.</em></h1>
-    <p class="lede">All your Google Analytics sites in one place. Watch one live, switch to another, or create a new one without leaving the window. It runs on demo data until you sign in. <b>Your data stays yours:</b> it goes from Google straight to your machine.</p>
+    <p class="lede">Watch, switch and create Google Analytics sites without leaving it. Free to use, with the <a href="https://github.com/mehfuzh/anacraft">source on GitHub</a>.</p>
     <div class="cta">
       <button class="install" onclick="cp(this)">
         <span class="p">$</span>
